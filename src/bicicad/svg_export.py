@@ -1,0 +1,127 @@
+"""Exportação da geometria do quadro para SVG 2D."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .geometry import FrameGeometry, Point, segments
+
+
+@dataclass
+class SvgConfig:
+    width_mm: float = 800.0
+    height_mm: float = 600.0
+    margin_mm: float = 40.0
+    stroke_width: float = 2.0
+    stroke_color: str = "#1a1a2e"
+    fill_color: str = "none"
+
+
+def _bounds(points: list[Point]) -> tuple[float, float, float, float]:
+    """Retorna (min_x, min_y, max_x, max_y) dos pontos."""
+    xs = [p.x for p in points]
+    ys = [p.y for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _transform(
+    point: Point,
+    min_x: float,
+    min_y: float,
+    scale_x: float,
+    scale_y: float,
+    cfg: SvgConfig,
+) -> tuple[float, float]:
+    """Converte coordenadas matemáticas (Y para cima) para SVG (Y para baixo)."""
+    x = cfg.margin_mm + (point.x - min_x) * scale_x
+    y = cfg.margin_mm + (cfg.height_mm - 2 * cfg.margin_mm) - (
+        (point.y - min_y) * scale_y
+    )
+    return x, y
+
+
+def _point_str(p: Point, cfg: SvgConfig) -> str:
+    return f"{p[0]:.2f},{p[1]:.2f}"
+
+
+def export_frame_svg(geom: FrameGeometry, path: str, cfg: SvgConfig | None = None) -> None:
+    """Gera um arquivo SVG com o desenho lateral do quadro."""
+
+    if cfg is None:
+        cfg = SvgConfig()
+
+    segs = segments(geom)
+    params = geom.params
+
+    # Coleta todos os pontos para calcular bounds e escala
+    all_points: list[Point] = []
+    for p1, p2 in segs.values():
+        all_points.extend([p1, p2])
+    all_points.append(geom.rear_axle)
+    all_points.append(geom.front_axle)
+    all_points.append(geom.bb)
+
+    min_x, min_y, max_x, max_y = _bounds(all_points)
+
+    # Adiciona espaço para as rodas (raio)
+    min_x -= params.wheel_radius_mm
+    max_x += params.wheel_radius_mm
+    min_y -= params.wheel_radius_mm
+    max_y += params.wheel_radius_mm
+
+    range_x = max_x - min_x
+    range_y = max_y - min_y
+
+    # Escala para caber na área disponível (preservando proporção)
+    available_x = cfg.width_mm - 2 * cfg.margin_mm
+    available_y = cfg.height_mm - 2 * cfg.margin_mm
+    scale = min(available_x / range_x, available_y / range_y)
+
+    lines: list[str] = []
+    lines.append('<?xml version="1.0" encoding="UTF-8"?>')
+    lines.append(
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'width="{cfg.width_mm}mm" height="{cfg.height_mm}mm" '
+        f'viewBox="0 0 {cfg.width_mm} {cfg.height_mm}">'
+    )
+    lines.append(f'  <title>bicicad - frame side view</title>')
+    lines.append(
+        f'  <rect width="{cfg.width_mm}" height="{cfg.height_mm}" '
+        f'fill="white" stroke="none"/>'
+    )
+
+    def t(p: Point) -> tuple[float, float]:
+        return _transform(p, min_x, min_y, scale, scale, cfg)
+
+    # Tubos do quadro
+    for name, (p1, p2) in segs.items():
+        x1, y1 = t(p1)
+        x2, y2 = t(p2)
+        lines.append(
+            f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+            f'stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}" '
+            f'stroke-linecap="round" />'
+        )
+
+    # Rodas
+    rx, ry = t(geom.rear_axle)
+    lines.append(
+        f'  <circle cx="{rx:.2f}" cy="{ry:.2f}" r="{params.wheel_radius_mm * scale:.2f}" '
+        f'fill="none" stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}"/>'
+    )
+    fx, fy = t(geom.front_axle)
+    lines.append(
+        f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="{params.wheel_radius_mm * scale:.2f}" '
+        f'fill="none" stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}"/>'
+    )
+
+    # Pontos principais
+    bmx, bmy = t(geom.bb)
+    lines.append(f'  <circle cx="{bmx:.2f}" cy="{bmy:.2f}" r="4" fill="{cfg.stroke_color}"/>')
+    lines.append(f'  <circle cx="{rx:.2f}" cy="{ry:.2f}" r="3" fill="{cfg.stroke_color}"/>')
+    lines.append(f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="3" fill="{cfg.stroke_color}"/>')
+
+    lines.append('</svg>')
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")

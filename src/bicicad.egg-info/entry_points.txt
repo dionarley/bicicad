@@ -1,0 +1,3 @@
+[console_scripts]
+bicicad = bicicad.main:main
+bicicad-gui = bicicad.gui_app:main

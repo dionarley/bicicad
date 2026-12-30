@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800.0mm" height="600.0mm" viewBox="0 0 800.0 600.0">
+  <title>bicicad - frame side view</title>
+  <rect width="800.0" height="600.0" fill="white" stroke="none"/>
+  <line x1="338.63" y1="397.66" x2="399.57" y2="198.33" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <line x1="399.57" y1="198.33" x2="490.94" y2="174.28" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <line x1="490.94" y1="174.28" x2="445.07" y2="188.75" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <line x1="445.07" y1="188.75" x2="338.63" y2="397.66" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <line x1="338.63" y1="397.66" x2="174.28" y2="425.72" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <line x1="399.57" y1="198.33" x2="174.28" y2="425.72" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <line x1="445.07" y1="188.75" x2="465.11" y2="345.07" stroke="#1a1a2e" stroke-width="2.0" stroke-linecap="round" />
+  <circle cx="174.28" cy="425.72" r="134.28" fill="none" stroke="#1a1a2e" stroke-width="2.0"/>
+  <circle cx="465.11" cy="345.07" r="134.28" fill="none" stroke="#1a1a2e" stroke-width="2.0"/>
+  <circle cx="338.63" cy="397.66" r="4" fill="#1a1a2e"/>
+  <circle cx="174.28" cy="425.72" r="3" fill="#1a1a2e"/>
+  <circle cx="465.11" cy="345.07" r="3" fill="#1a1a2e"/>
+</svg>
