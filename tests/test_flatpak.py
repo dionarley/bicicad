@@ -34,3 +34,4 @@ def test_flatpak_smoke_gui() -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "SMOKE_OK" in result.stdout
+    assert "GUI_VALIDATION_OK" in result.stdout

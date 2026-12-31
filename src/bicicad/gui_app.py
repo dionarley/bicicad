@@ -7,6 +7,32 @@ import os
 import sys
 
 
+def _run_smoke_checks(window) -> None:
+    """Exercita as faixas e a rejeição de geometria inválida sem display."""
+    from .geometry import PARAM_FIELDS, validate_params
+
+    panel = window._params_panel
+
+    for field in PARAM_FIELDS:
+        spin = panel.spins[field.attr]
+        assert spin.minimum() == field.min, f"min de {field.attr}"
+        assert spin.maximum() == field.max, f"max de {field.attr}"
+        assert spin.value() == field.default, f"default de {field.attr}"
+
+    # Combinação irreal (trail ~13 mm): wheel e offset devem ser revertidos.
+    panel.spins["head_tube_angle_deg"].setValue(75.0)
+    panel.spins["wheel_radius_mm"].setValue(300.0)
+    assert panel.spins["wheel_radius_mm"].value() == 335.0
+    panel.spins["fork_offset_mm"].setValue(65.0)
+    assert panel.spins["fork_offset_mm"].value() == 50.0
+    assert "trail" in panel.error_label.text()
+    validate_params(panel.get_parameters())
+
+    panel.spins["head_tube_angle_deg"].setValue(72.5)
+    assert panel.error_label.text() == ""
+    print("GUI_VALIDATION_OK")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="bicicad-gui")
     parser.add_argument(
@@ -31,6 +57,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.smoke_test:
         app.processEvents()
+        _run_smoke_checks(window)
         print("SMOKE_OK")
         return
 

@@ -14,6 +14,12 @@ Recebe parâmetros de geometria do quadro (ângulos, comprimentos, offset do
 garfo, raio da roda, etc.) e gera o desenho técnico 2D em SVG, com
 visualização interativa na interface gráfica.
 
+Os parâmetros têm faixas realistas (estrada, gravel, MTB e pista) e a
+geometria é validada: ângulos/medidas fora da faixa, trail fora de
+35–140 mm, tubo superior com inclinação irreal ou altura de BB irreal são
+rejeitados. Na GUI, uma combinação inválida é revertida ao último valor
+válido com aviso; o eixo dianteiro é sempre nivelado com o traseiro.
+
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em
 `src/bicicad/kinematics/solver.py`.

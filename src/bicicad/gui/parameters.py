@@ -7,20 +7,29 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
+    QLabel,
     QVBoxLayout,
     QWidget,
 )
 
-from ..geometry import FrameParams
+from ..geometry import PARAM_FIELDS, FrameParams, validate_params
 
 
 class ParametersPanel(QWidget):
-    """Painel com spinboxes para editar parâmetros do quadro."""
+    """Painel com spinboxes para editar parâmetros do quadro.
+
+    As faixas vêm de ``PARAM_FIELDS`` e cada alteração é validada por
+    ``validate_params``: se a combinação gerar uma geometria irreal, o valor
+    é revertido ao último estado válido e um aviso é exibido.
+    """
 
     parameters_changed = Signal(object)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+
+        self._last_valid = FrameParams()
+        self._updating = False
 
         layout = QVBoxLayout(self)
 
@@ -29,36 +38,54 @@ class ParametersPanel(QWidget):
 
         self.spins: dict[str, QDoubleSpinBox] = {}
 
-        fields: list[tuple[str, str, float, float, float, float]] = [
-            # (label, attr, valor, min, max, passo)
-            ("Ângulo canote de selim (°)", "seat_tube_angle_deg", 73.0, 60.0, 80.0, 0.5),
-            ("Ângulo direção (°)", "head_tube_angle_deg", 72.5, 60.0, 80.0, 0.5),
-            ("Comprimento canote (mm)", "seat_tube_length_mm", 520.0, 300.0, 700.0, 5.0),
-            ("Comprimento direção (mm)", "head_tube_length_mm", 120.0, 50.0, 300.0, 5.0),
-            ("Escória / chainstay (mm)", "chainstay_length_mm", 410.0, 350.0, 500.0, 5.0),
-            ("Comprimento garfo (mm)", "fork_length_mm", 390.0, 300.0, 500.0, 5.0),
-            ("Offset garfo (mm)", "fork_offset_mm", 50.0, 0.0, 100.0, 5.0),
-            ("Queda BB (mm)", "bb_drop_mm", 70.0, 0.0, 150.0, 5.0),
-            ("Raio roda (mm)", "wheel_radius_mm", 335.0, 250.0, 400.0, 5.0),
-        ]
-
-        for label, attr, val, min_v, max_v, step in fields:
+        for field in PARAM_FIELDS:
             spin = QDoubleSpinBox()
-            spin.setRange(min_v, max_v)
-            spin.setSingleStep(step)
-            spin.setValue(val)
+            spin.setRange(field.min, field.max)
+            spin.setSingleStep(field.step)
             spin.setDecimals(1)
+            spin.setValue(field.default)
             spin.valueChanged.connect(self._emit_changed)
-            self.spins[attr] = spin
-            form.addRow(label, spin)
+            self.spins[field.attr] = spin
+            form.addRow(field.label, spin)
 
         group.setLayout(form)
         layout.addWidget(group)
+
+        self.error_label = QLabel("")
+        self.error_label.setWordWrap(True)
+        self.error_label.setStyleSheet("color: #b00020;")
+        self.error_label.setVisible(False)
+        layout.addWidget(self.error_label)
+
         layout.addStretch()
 
     def _emit_changed(self) -> None:
-        params = FrameParams(**{name: spin.value() for name, spin in self.spins.items()})
+        if self._updating:
+            return
+
+        params = self.get_parameters()
+        try:
+            validate_params(params)
+        except ValueError as exc:
+            self.error_label.setText(str(exc))
+            self.error_label.setVisible(True)
+            self._restore_last_valid()
+            return
+
+        self._last_valid = params
+        self.error_label.setText("")
+        self.error_label.setVisible(False)
         self.parameters_changed.emit(params)
+
+    def _restore_last_valid(self) -> None:
+        self._updating = True
+        try:
+            for name, spin in self.spins.items():
+                value = getattr(self._last_valid, name)
+                if abs(spin.value() - value) > 1e-9:
+                    spin.setValue(value)
+        finally:
+            self._updating = False
 
     def get_parameters(self) -> FrameParams:
         return FrameParams(**{name: spin.value() for name, spin in self.spins.items()})
