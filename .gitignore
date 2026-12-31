@@ -23,6 +23,14 @@ share/python-wheels/
 *.egg
 MANIFEST
 
+# Ferramentas
+.pytest_cache/
+
+# Flatpak (build local)
+flatpak-build/build/
+flatpak-build/repo/
+flatpak-build/.flatpak-builder/
+
 # Virtual environments
 .venv/
 env/

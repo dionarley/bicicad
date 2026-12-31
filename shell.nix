@@ -14,8 +14,7 @@ pkgs.mkShell {
     pkgs.freetype
     pkgs.fontconfig
     pkgs.glib
-    pkgs.gcc
-    pkgs.make
+    pkgs.uv
   ];
 
   shellHook = ''

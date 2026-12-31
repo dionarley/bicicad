@@ -5,28 +5,70 @@ CAD paramétrico 2D para projeto de quadros de bicicleta.
 Versão: MVP (Minimum Viable Product)  
 Licença: MIT  
 Linguagem: Python 3  
-Saída: SVG 2D (plano lateral e superior), DXF (planejado)
+Interface: PySide6/Qt  
+Saída: SVG 2D (plano lateral)
 
 ## O que faz
 
-Recebe parâmetros de geometria do quadro (ângulos, comprimentos, stack/reach)
-e gera desenhos técnicos 2D em SVG, prontos para oficina ou fabricação.
+Recebe parâmetros de geometria do quadro (ângulos, comprimentos, offset do
+garfo, raio da roda, etc.) e gera o desenho técnico 2D em SVG, com
+visualização interativa na interface gráfica.
 
-## Como executar
+Inclui o solver de cinemática de suspensão do projeto
+[bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em
+`src/bicicad/kinematics/solver.py`.
+
+## Instalação e uso (local, com uv)
 
 ```bash
-# Cria ambiente virtual
-python3 -m venv .venv
-source .venv/bin/activate
+# Instala dependências e cria .venv
+uv sync
 
-# Instala dependências (apenas para dev/testes)
-pip install -e .
+# Executa a interface gráfica
+uv run bicicad-gui
 
-# Executa o gerador de exemplo
-python -m bicicad
+# Gera o SVG de exemplo em output/frame_side.svg
+uv run bicicad
+
+# Roda os testes
+uv run pytest tests/ -v
 ```
 
-O resultado será gravado em `output/frame_side.svg`.
+Alternativa sem ativar `.venv`:
+
+```bash
+PYTHONPATH=src uv run --with pytest pytest tests/ -v
+```
+
+No NixOS, `nix-shell` fornece Python + PySide6 + libs gráficas para rodar a
+GUI localmente:
+
+```bash
+nix-shell --run "python -m bicicad.gui_app"
+```
+
+## Flatpak (instalação local)
+
+O app-id é `com.dionarley.bicicad` e usa o runtime
+`org.freedesktop.Platform/x86_64/26.08` (que já inclui Python 3.14 e as
+bibliotecas X11/XCB/GL).
+
+```bash
+# Empacota (PySide6-Essentials abi3 + código) e instala no Flatpak do usuário
+./flatpak-build/build-local.sh
+
+# Executa
+flatpak run com.dionarley.bicicad
+
+# Smoke test offscreen (sem display)
+flatpak run --env=QT_QPA_PLATFORM=offscreen com.dionarley.bicicad --smoke-test
+```
+
+O script `flatpak-build/build-local.sh` empacota sem precisar do SDK do
+Flatpak (útil quando o SDK não está instalado / falta espaço em disco), usando
+`flatpak build-export` e um repositório OSTree local. O manifest
+`flatpak-build/com.dionarley.bicicad.json` é a alternativa padrão via
+`flatpak-builder` (requer `org.freedesktop.Sdk//26.08`).
 
 ## Estrutura
 
@@ -35,19 +77,32 @@ bicicad/
 ├── LICENSE
 ├── README.md
 ├── pyproject.toml
+├── flatpak-build/
+│   ├── build-local.sh              # empacota e instala sem SDK
+│   └── com.dionarley.bicicad.json  # manifest flatpak-builder (requer SDK)
 ├── specs/
 │   └── geometria.md
-└── src/
-    └── bicicad/
-        ├── __init__.py
-        ├── geometry.py   # cálculo de nós e tubos do quadro
-        ├── svg_export.py # geração de arquivos SVG
-        └── main.py       # ponto de entrada e exemplo
+├── src/bicicad/
+│   ├── __init__.py
+│   ├── geometry.py                 # cálculo de nós e tubos do quadro
+│   ├── svg_export.py               # geração de arquivos SVG
+│   ├── main.py                     # ponto de entrada CLI (exemplo)
+│   ├── gui_app.py                  # launcher da GUI (+ --smoke-test)
+│   ├── gui/
+│   │   ├── main_window.py          # janela principal e menu exportar SVG
+│   │   ├── parameters.py           # painel de parâmetros (spinboxes)
+│   │   └── canvas.py               # canvas QGraphicsView do quadro
+│   └── kinematics/
+│       └── solver.py               # solver de cinemática (bike-kinematics, MIT)
+└── tests/
+    ├── test_geometry.py
+    ├── test_svg_export.py
+    └── test_flatpak.py
 ```
 
 ## Próximos passos (pós-MVP)
 
-- Interface gráfica (PySide6/tkinter)
 - Import/export DXF
 - Biblioteca de componentes (movimento central, direção, dropouts)
-- Visualização 3D (Open CASCADE ou FreeCAD como backend)
+- Mais parâmetros de geometria (stack, reach, trail, etc.)
+- Visualização 3D

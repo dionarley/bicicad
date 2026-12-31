@@ -11,13 +11,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...geometry import FrameParams
+from ..geometry import FrameParams
 
 
 class ParametersPanel(QWidget):
     """Painel com spinboxes para editar parâmetros do quadro."""
 
-    parameters_changed = Signal(FrameParams)
+    parameters_changed = Signal(object)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -38,17 +38,11 @@ class ParametersPanel(QWidget):
             ("Escória / chainstay (mm)", "chainstay_length_mm", 410.0, 350.0, 500.0, 5.0),
             ("Comprimento garfo (mm)", "fork_length_mm", 390.0, 300.0, 500.0, 5.0),
             ("Offset garfo (mm)", "fork_offset_mm", 50.0, 0.0, 100.0, 5.0),
-            "Queda BB (mm)": ("bb_drop_mm", 70.0, 0.0, 150.0, 5.0),
-            "Raio roda (mm)": ("wheel_radius_mm", 335.0, 250.0, 400.0, 5.0),
+            ("Queda BB (mm)", "bb_drop_mm", 70.0, 0.0, 150.0, 5.0),
+            ("Raio roda (mm)", "wheel_radius_mm", 335.0, 250.0, 400.0, 5.0),
         ]
 
-        for entry in fields:
-            if isinstance(entry, tuple):
-                label, attr, val, min_v, max_v, step = entry
-            else:
-                # fallback para dict-like
-                continue
-
+        for label, attr, val, min_v, max_v, step in fields:
             spin = QDoubleSpinBox()
             spin.setRange(min_v, max_v)
             spin.setSingleStep(step)
@@ -60,8 +54,6 @@ class ParametersPanel(QWidget):
 
         group.setLayout(form)
         layout.addWidget(group)
-
-        btn_export = QWidget()  # placeholder
         layout.addStretch()
 
     def _emit_changed(self) -> None:

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=bicicad
+GenericName=CAD para quadros de bicicleta
+Comment=CAD paramétrico 2D para projeto de quadros de bicicleta
+Exec=bicicad-gui
+Icon=com.dionarley.bicicad
+Type=Application
+Categories=Graphics;Engineering;2DGraphics;
+Terminal=false
+Keywords=bike;frame;cad;geometry;bicycle;

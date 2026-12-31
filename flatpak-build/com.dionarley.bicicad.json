@@ -1,0 +1,37 @@
+{
+  "app-id": "com.dionarley.bicicad",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "26.08",
+  "sdk": "org.freedesktop.Sdk",
+  "command": "bicicad-gui",
+  "separate-locales": false,
+  "finish-args": [
+    "--socket=wayland",
+    "--socket=x11",
+    "--socket=fallback-x11",
+    "--share=ipc",
+    "--device=dri",
+    "--talk-name=org.freedesktop.Flatpak.Service"
+  ],
+  "modules": [
+    {
+      "name": "bicicad",
+      "buildsystem": "simple",
+      "build-commands": [
+        "mkdir -p ${FLATPAK_DEST}/lib/python3/site-packages",
+        "pip install --no-cache-dir --target=${FLATPAK_DEST}/lib/python3/site-packages PySide6>=6.5",
+        "cp -a ../src ${FLATPAK_DEST}/lib/python3/site-packages/",
+        "cp ../pyproject.toml ${FLATPAK_DEST}/lib/python3/site-packages/",
+        "install -Dm755 -t ${FLATPAK_DEST}/bin bicicad-gui.sh",
+        "install -Dm644 -t ${FLATPAK_DEST}/share/applications com.dionarley.bicicad.desktop",
+        "install -Dm644 -t ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps icon.svg 2>/dev/null || true"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": ".."
+        }
+      ]
+    }
+  ]
+}
