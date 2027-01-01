@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .geometry import FrameGeometry, Point, segments
+from .geometry import (
+    AXLE_LINE_COLOR,
+    AXLE_LINE_DASHARRAY,
+    FrameGeometry,
+    Point,
+    axle_steering_line,
+    segments,
+)
 
 
 @dataclass
@@ -60,6 +67,8 @@ def export_frame_svg(geom: FrameGeometry, path: str, cfg: SvgConfig | None = Non
     all_points.append(geom.rear_axle)
     all_points.append(geom.front_axle)
     all_points.append(geom.bb)
+    axle_top, axle_bottom = axle_steering_line(geom)
+    all_points.extend([axle_top, axle_bottom])
 
     min_x, min_y, max_x, max_y = _bounds(all_points)
 
@@ -92,6 +101,15 @@ def export_frame_svg(geom: FrameGeometry, path: str, cfg: SvgConfig | None = Non
 
     def t(p: Point) -> tuple[float, float]:
         return _transform(p, min_x, min_y, scale, scale, cfg)
+
+    # Linha imaginária paralela à direção/garfo passando pelo eixo dianteiro
+    ax1, ay1 = t(axle_top)
+    ax2, ay2 = t(axle_bottom)
+    lines.append(
+        f'  <line x1="{ax1:.2f}" y1="{ay1:.2f}" x2="{ax2:.2f}" y2="{ay2:.2f}" '
+        f'stroke="{AXLE_LINE_COLOR}" stroke-width="{cfg.stroke_width * 0.75:.2f}" '
+        f'stroke-dasharray="{AXLE_LINE_DASHARRAY}" stroke-linecap="round" />'
+    )
 
     # Tubos do quadro
     for name, (p1, p2) in segs.items():

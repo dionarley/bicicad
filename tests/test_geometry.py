@@ -170,3 +170,40 @@ def test_garfo_paralelo_ao_tubo_de_direcao() -> None:
         assert dot == pytest.approx(0.0, abs=1e-9)
         assert ox > 0  # offset avança o eixo dianteiro
         assert geom.fork_axis_end == axis_end
+
+
+def test_linha_imaginaria_paralela_a_direcao_pelo_eixo_dianteiro() -> None:
+    """Linha auxiliar passa pelo eixo dianteiro e é paralela à direção/garfo.
+
+    Vai do solo (altura do pneu) até a altura da coroa do garfo.
+    """
+    from bicicad.geometry import axle_steering_line
+
+    params = FrameParams()
+    geom = calculate_geometry(params)
+    p1, p2 = axle_steering_line(geom)
+
+    ground_y = params.bb_drop_mm - params.wheel_radius_mm
+    assert min(p1.y, p2.y) == pytest.approx(ground_y)
+    assert max(p1.y, p2.y) == pytest.approx(geom.fork_crown.y)
+
+    ang = math.radians(params.head_tube_angle_deg)
+    ux, uy = math.cos(ang), -math.sin(ang)  # sentido coroa → eixo dianteiro
+    dx, dy = p2.x - p1.x, p2.y - p1.y
+    length = math.hypot(dx, dy)
+    assert abs(dx / length) == pytest.approx(abs(ux))
+    assert abs(dy / length) == pytest.approx(abs(uy))
+    # paralela ao garfo e ao tubo de direção
+    crown, axis_end = segments(geom)["fork"]
+    fx, fy = axis_end.x - crown.x, axis_end.y - crown.y
+    flen = math.hypot(fx, fy)
+    assert abs(dx / length * fy - dy / length * fx) == pytest.approx(0.0, abs=1e-9)
+    assert dx / length == pytest.approx(fx / flen)
+    assert dy / length == pytest.approx(fy / flen)
+
+    # O eixo dianteiro está sobre a linha e entre as duas pontas.
+    axle = geom.front_axle
+    cross = (axle.x - p1.x) * dy - (axle.y - p1.y) * dx
+    assert cross / length == pytest.approx(0.0, abs=1e-9)
+    assert min(p1.x, p2.x) < axle.x < max(p1.x, p2.x)
+    assert min(p1.y, p2.y) < axle.y < max(p1.y, p2.y)

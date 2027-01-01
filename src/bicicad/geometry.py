@@ -24,6 +24,11 @@ BB_HEIGHT_MAX_MM = 340.0
 
 _EPS = 1e-9
 
+# Linha auxiliar imaginária: paralela à direção/garfo, passando pelo eixo
+# dianteiro; desenhada segmentada (tracejada) em vermelho.
+AXLE_LINE_COLOR = "#d00000"
+AXLE_LINE_DASHARRAY = "8 6"
+
 
 @dataclass(frozen=True)
 class ParamField:
@@ -355,6 +360,26 @@ def calculate_geometry(params: FrameParams) -> FrameGeometry:
         fork_axis_end=fork_axis_end,
         params=params,
     )
+
+
+def axle_steering_line(geom: FrameGeometry) -> tuple[Point, Point]:
+    """Linha imaginária paralela ao garfo/direção passando pelo eixo dianteiro.
+
+    Retorna ``(topo, base)``: o topo fica na altura da coroa do garfo e a base
+    no nível do solo (``bb_drop - wheel_radius``). A direção topo → base é a
+    mesma da lâmina do garfo (coroa → eixo), ou seja, paralela ao tubo de
+    direção; o eixo dianteiro fica sobre a reta.
+    """
+    ang = _deg(geom.params.head_tube_angle_deg)
+    ux, uy = math.cos(ang), math.sin(ang)
+    axle = geom.front_axle
+    ground_y = geom.params.bb_drop_mm - geom.params.wheel_radius_mm
+
+    t_up = (geom.fork_crown.y - axle.y) / uy
+    top = Point(axle.x - t_up * ux, geom.fork_crown.y)
+    t_down = (axle.y - ground_y) / uy
+    bottom = Point(axle.x + t_down * ux, ground_y)
+    return top, bottom
 
 
 def segments(geom: FrameGeometry) -> Dict[str, tuple[Point, Point]]:

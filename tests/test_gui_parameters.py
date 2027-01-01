@@ -120,3 +120,32 @@ def test_canvas_enquadra_quadro_e_rodas_sem_corte(app) -> None:
     app.processEvents()
     visible = canvas.mapToScene(canvas.viewport().rect()).boundingRect()
     assert visible.contains(rect)
+
+
+def test_canvas_desenha_linha_imaginaria_vermelha_segmentada(app) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QGraphicsLineItem
+
+    from bicicad.geometry import AXLE_LINE_COLOR, axle_steering_line
+
+    canvas = FrameCanvas()
+    canvas.resize(900, 700)
+    geom = calculate_geometry(FrameParams())
+    canvas.set_geometry(geom)
+
+    red_dashed = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsLineItem)
+        and item.pen().color() == QColor(AXLE_LINE_COLOR)
+        and item.pen().style() == Qt.PenStyle.DashLine
+    ]
+    assert len(red_dashed) == 1
+    line = red_dashed[0].line()
+    drawn = {(line.x1(), line.y1()), (line.x2(), line.y2())}
+    p1, p2 = axle_steering_line(geom)
+    expected = {(p1.x, -p1.y), (p2.x, -p2.y)}
+    for (x, y), (ex, ey) in zip(sorted(drawn), sorted(expected)):
+        assert x == pytest.approx(ex, abs=1e-6)
+        assert y == pytest.approx(ey, abs=1e-6)

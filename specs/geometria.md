@@ -123,9 +123,19 @@ Com `αs = seat_tube_angle`, `αh = head_tube_angle`:
 10. **Eixo dianteiro (front_axle)** = `fork_axis_end + (dx, dy)`:
    - y = `bb_drop` (eixos sempre nivelados)
 
+## Linha auxiliar do eixo dianteiro
+
+`axle_steering_line(geom)` retorna a linha imaginária paralela ao garfo e ao
+tubo de direção que passa pelo centro do eixo dianteiro. Ela vai da altura da
+coroa do garfo até o nível do solo (`bb_drop - wheel_radius`), fica deslocada
+do eixo de direção pela distância do offset e é desenhada **vermelha e
+tracejada** (`AXLE_LINE_COLOR = "#d00000"`, `stroke-dasharray="8 6"`) tanto no
+canvas Qt quanto no SVG.
+
 ## Saída SVG
 
-- Camada: quadro (tubos)
+- Camada: quadro (tubos, inclui lâmina do garfo e offset)
+- Camada auxiliar: linha vermelha tracejada paralela à direção pelo eixo dianteiro
 - Camada: rodas (círculos)
 - Camada: cotas (dimensões) — planejado
 - Unidades: mm (viewBox em mm)

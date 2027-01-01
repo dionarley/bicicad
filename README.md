@@ -30,6 +30,8 @@ Sheldon Brown *Tire Sizing* (ISO/ETRTO). O ângulo do tubo do selim é medido
 da horizontal, com o topo recuando em direção à roda traseira. O garfo é
 desenhado paralelo ao tubo de direção (mesmo ângulo); o offset do garfo fica
 como um segmento perpendicular no fim da lâmina, junto ao eixo dianteiro.
+Uma linha imaginária vermelha tracejada, paralela ao garfo/direção, cruza o
+centro do eixo dianteiro (do solo até a altura da coroa), no canvas e no SVG.
 
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em

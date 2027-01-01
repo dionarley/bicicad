@@ -9,7 +9,16 @@ import sys
 
 def _run_smoke_checks(window) -> None:
     """Exercita as faixas e a rejeição de geometria inválida sem display."""
-    from .geometry import PARAM_FIELDS, WHEEL_PRESETS, validate_params
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QGraphicsLineItem
+
+    from .geometry import (
+        AXLE_LINE_COLOR,
+        PARAM_FIELDS,
+        WHEEL_PRESETS,
+        validate_params,
+    )
 
     panel = window._params_panel
 
@@ -53,6 +62,16 @@ def _run_smoke_checks(window) -> None:
         assert rect.right() >= axle.x + radius
         assert rect.top() <= -(axle.y + radius)
         assert rect.bottom() >= -(axle.y - radius)
+
+    # Linha imaginária vermelha tracejada, paralela ao garfo, pelo eixo dianteiro.
+    aux = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsLineItem)
+        and item.pen().color() == QColor(AXLE_LINE_COLOR)
+        and item.pen().style() == Qt.PenStyle.DashLine
+    ]
+    assert len(aux) == 1
     print("GUI_VALIDATION_OK")
 
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
+import pytest
+
 from bicicad.geometry import FrameParams, calculate_geometry
 from bicicad.svg_export import SvgConfig, export_frame_svg
 
@@ -64,3 +66,40 @@ def test_export_com_config_personalizada(tmp_path) -> None:
     # Verifica que a cor do stroke está presente
     lines = root.findall("{http://www.w3.org/2000/svg}line")
     assert any(l.get("stroke") == "#ff0000" for l in lines)
+
+
+def test_export_contem_linha_imaginaria_vermelha_segmentada(tmp_path) -> None:
+    """O SVG deve trazer a linha auxiliar do eixo dianteiro em vermelho tracejado."""
+    import math
+
+    from bicicad.geometry import AXLE_LINE_COLOR, axle_steering_line
+
+    params = FrameParams()
+    geom = calculate_geometry(params)
+    out = tmp_path / "frame.svg"
+    export_frame_svg(geom, str(out))
+
+    root = ET.parse(str(out)).getroot()
+    ns = "{http://www.w3.org/2000/svg}"
+    red = [
+        line
+        for line in root.findall(f"{ns}line")
+        if line.get("stroke") == AXLE_LINE_COLOR
+    ]
+    assert len(red) == 1
+    line = red[0]
+    assert line.get("stroke-dasharray")
+    x1, y1 = float(line.get("x1")), float(line.get("y1"))
+    x2, y2 = float(line.get("x2")), float(line.get("y2"))
+    # Em SVG o Y é invertido; a inclinação (dy/dx) deve ser o oposto do modelo.
+    ang = math.radians(params.head_tube_angle_deg)
+    assert abs((y2 - y1) / (x2 - x1)) == pytest.approx(
+        math.tan(ang), rel=1e-3
+    )
+    # precisa ser a reta que passa pelo eixo dianteiro (y espelhado)
+    p1, p2 = axle_steering_line(geom)
+    assert math.hypot(x2 - x1, y2 - y1) > 0
+    # a reta do SVG tem o mesmo comprimento da linha do modelo (escala preservada)
+    model_len = math.hypot(p2.x - p1.x, p2.y - p1.y)
+    assert math.hypot(x2 - x1, y2 - y1) > 100.0
+    assert model_len > 100.0

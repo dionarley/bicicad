@@ -11,7 +11,13 @@ from PySide6.QtWidgets import (
     QGraphicsView,
 )
 
-from ..geometry import FrameGeometry, Point, segments
+from ..geometry import (
+    AXLE_LINE_COLOR,
+    FrameGeometry,
+    Point,
+    axle_steering_line,
+    segments,
+)
 
 
 class FrameCanvas(QGraphicsView):
@@ -31,6 +37,9 @@ class FrameCanvas(QGraphicsView):
 
         self._dot_pen = QPen(QColor("#1a1a2e"), 1)
         self._dot_brush = QColor("#1a1a2e")
+
+        self._aux_pen = QPen(QColor(AXLE_LINE_COLOR), 1.5, Qt.PenStyle.DashLine)
+        self._aux_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 
         self._wheel_radius_mm: float = 336.0
         self._geom: FrameGeometry | None = None
@@ -66,6 +75,20 @@ class FrameCanvas(QGraphicsView):
         segs = segments(geom)
         # Pontos já em coordenadas de cena (Y para baixo: cena_y = -y_mm).
         pts: list[Point] = []
+
+        # Linha imaginária paralela à direção/garfo passando pelo eixo dianteiro
+        axle_top, axle_bottom = axle_steering_line(geom)
+        aux = QGraphicsLineItem(
+            axle_top.x, -axle_top.y, axle_bottom.x, -axle_bottom.y
+        )
+        aux.setPen(self._aux_pen)
+        self._scene.addItem(aux)
+        pts.extend(
+            [
+                Point(axle_top.x, -axle_top.y),
+                Point(axle_bottom.x, -axle_bottom.y),
+            ]
+        )
 
         # Tubos
         for _name, (p1, p2) in segs.items():
