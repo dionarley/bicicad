@@ -415,3 +415,39 @@ def test_janela_principal_exporta_svg_sem_dialogo(app, tmp_path) -> None:
     assert out.exists()
     assert "<svg" in out.read_text(encoding="utf-8")
     assert "exportado" in window._status_label.text()
+
+
+def test_canvas_desenha_cotas_e_tem_zoom_e_enquadramento(app) -> None:
+    from bicicad.gui.canvas import FrameCanvas
+    from bicicad.gui.main_window import MainWindow
+    from bicicad.dimensions import DIM_COLOR
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QGraphicsLineItem, QGraphicsTextItem
+
+    window = MainWindow()
+    canvas = window._canvas
+    items = canvas.scene().items()
+    dim_lines = [
+        it
+        for it in items
+        if isinstance(it, QGraphicsLineItem)
+        and it.pen().color() == QColor(DIM_COLOR)
+    ]
+    assert len(dim_lines) >= 9
+
+    # Zoom altera a transformação; enquadrar restaura o modo automático.
+    before = canvas.transform().m11()
+    canvas.zoom_in()
+    assert canvas.transform().m11() > before
+    canvas.zoom_out()
+    canvas.zoom_out()
+    assert canvas.transform().m11() < before
+    canvas.fit_all()
+    assert canvas._user_zoomed is False
+
+    # Ação de menu liga/desliga cotas.
+    window._dims_action.setChecked(False)
+    assert canvas.show_dimensions is False
+    assert window._dims_action.isChecked() is False
+    window._dims_action.setChecked(True)
+    assert canvas.show_dimensions is True

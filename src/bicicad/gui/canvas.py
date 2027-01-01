@@ -2,16 +2,28 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+import math
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsLineItem,
+    QGraphicsPathItem,
+    QGraphicsPolygonItem,
     QGraphicsScene,
+    QGraphicsSimpleTextItem,
     QGraphicsView,
 )
 
 from ..bikefit import FIT_BODY_COLOR, FIT_MARKER_COLOR, FitResult
+from ..dimensions import (
+    DIM_COLOR,
+    DIM_TEXT_COLOR,
+    GROUND_COLOR,
+    arc_points,
+    build_dimensions,
+)
 from ..geometry import (
     AXLE_LINE_COLOR,
     FrameGeometry,
@@ -52,9 +64,19 @@ class FrameCanvas(QGraphicsView):
         self._body_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self._body_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
 
+        self._dim_pen = QPen(QColor(DIM_COLOR), 1.1)
+        self._dim_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        self._dim_brush = QColor(DIM_COLOR)
+        self._dim_text_brush = QColor(DIM_TEXT_COLOR)
+        self._ground_pen = QPen(QColor(GROUND_COLOR), 1.2)
+        self._dim_font = QFont("DejaVu Sans")
+        self._dim_font.setPixelSize(22)
+
         self._wheel_radius_mm: float = 336.0
         self._geom: FrameGeometry | None = None
         self._fit: FitResult | None = None
+        self._show_dimensions = True
+        self._user_zoomed = False
 
     def set_geometry(self, geom: FrameGeometry) -> None:
         """Atualiza a geometria e redesenha o canvas."""
@@ -66,6 +88,55 @@ class FrameCanvas(QGraphicsView):
         """Atualiza os marcadores de bike fit (selim e guidão) e redesenha."""
         self._fit = fit
         self._redraw()
+
+    def set_show_dimensions(self, visible: bool) -> None:
+        """Liga/desliga cotas e linha do solo no canvas."""
+        self._show_dimensions = bool(visible)
+        self._redraw()
+
+    @property
+    def show_dimensions(self) -> bool:
+        return self._show_dimensions
+
+    # ---------------------------------------------------------- zoom / pan
+    def zoom_in(self) -> None:
+        self._zoom(1.25)
+
+    def zoom_out(self) -> None:
+        self._zoom(1 / 1.25)
+
+    def _zoom(self, factor: float) -> None:
+        self._user_zoomed = True
+        self.scale(factor, factor)
+
+    def fit_all(self) -> None:
+        """Reenquadra o desenho inteiro (atalho 0)."""
+        self._user_zoomed = False
+        self._fit_scene()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 (API Qt)
+        key = event.key()
+        if key in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.zoom_in()
+            return
+        if key in (Qt.Key.Key_Minus, Qt.Key.Key_Underscore):
+            self.zoom_out()
+            return
+        if key == Qt.Key.Key_0:
+            self.fit_all()
+            return
+        super().keyPressEvent(event)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 (API Qt)
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            delta = event.angleDelta().y()
+            if delta > 0:
+                self.zoom_in()
+            elif delta < 0:
+                self.zoom_out()
+            event.accept()
+            return
+        super().wheelEvent(event)
 
     def resizeEvent(self, event) -> None:  # noqa: N802 (API Qt)
         super().resizeEvent(event)
@@ -79,7 +150,7 @@ class FrameCanvas(QGraphicsView):
         if self._geom is None:
             return
         rect = self._scene.sceneRect()
-        if not rect.isEmpty():
+        if not rect.isEmpty() and not self._user_zoomed:
             self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
 
     def _redraw(self) -> None:
@@ -180,6 +251,96 @@ class FrameCanvas(QGraphicsView):
                 pts.extend(
                     [Point(x_mm - r, -y_mm - r), Point(x_mm + r, -y_mm + r)]
                 )
+
+        # Cotas lineares, angulares e linha do solo.
+        if self._show_dimensions:
+            dims = build_dimensions(geom)
+            g1, g2 = dims.ground
+            ground = QGraphicsLineItem(g1.x, -g1.y, g2.x, -g2.y)
+            ground.setPen(self._ground_pen)
+            self._scene.addItem(ground)
+            pts.extend([Point(g1.x, -g1.y), Point(g2.x, -g2.y)])
+
+            arrow_len = 16.0
+            arrow_half = 5.5
+            for dim in dims.linear:
+                a = dim.dim_a
+                b = dim.dim_b
+                dx, dy = b.x - a.x, b.y - a.y
+                length = math.hypot(dx, dy)
+                if length < 1e-6:
+                    continue
+                ux, uy = dx / length, dy / length
+                nx, ny = -uy, ux
+                line = QGraphicsLineItem(a.x, -a.y, b.x, -b.y)
+                line.setPen(self._dim_pen)
+                self._scene.addItem(line)
+                pts.extend(
+                    [
+                        Point(a.x, -a.y),
+                        Point(b.x, -b.y),
+                        Point(a.x, -(a.y + ny * 30.0)),
+                        Point(b.x, -(b.y + ny * 30.0)),
+                    ]
+                )
+                for tip, sign in ((a, 1.0), (b, -1.0)):
+                    base_x = tip.x + sign * ux * arrow_len
+                    base_y = tip.y + sign * uy * arrow_len
+                    p1 = Point(base_x + nx * arrow_half, base_y + ny * arrow_half)
+                    p2 = Point(base_x - nx * arrow_half, base_y - ny * arrow_half)
+                    poly = QGraphicsPolygonItem(
+                        QPolygonF(
+                            [
+                                QPointF(tip.x, -tip.y),
+                                QPointF(p1.x, -p1.y),
+                                QPointF(p2.x, -p2.y),
+                            ]
+                        )
+                    )
+                    poly.setPen(QPen(self._dim_brush))
+                    poly.setBrush(self._dim_brush)
+                    self._scene.addItem(poly)
+                mid = Point(
+                    a.x + dx * 0.5 + nx * 22.0,
+                    a.y + dy * 0.5 + ny * 22.0,
+                )
+                text = QGraphicsSimpleTextItem(dim.text)
+                text.setFont(self._dim_font)
+                text.setBrush(self._dim_text_brush)
+                text.setPos(mid.x, -mid.y)
+                text.setTransformOriginPoint(
+                    text.boundingRect().center()
+                )
+                text.setPos(
+                    mid.x - text.boundingRect().width() / 2.0,
+                    -mid.y - text.boundingRect().height() / 2.0,
+                )
+                self._scene.addItem(text)
+
+            for angle in dims.angles:
+                arc = arc_points(
+                    angle.vertex, angle.start_deg, angle.end_deg, angle.radius
+                )
+                path = QPainterPath()
+                path.moveTo(arc[0].x, -arc[0].y)
+                for pt in arc[1:]:
+                    path.lineTo(pt.x, -pt.y)
+                item = QGraphicsPathItem(path)
+                item.setPen(self._dim_pen)
+                self._scene.addItem(item)
+                pts.extend(Point(pt.x, -pt.y) for pt in arc)
+                mid_deg = math.radians((angle.start_deg + angle.end_deg) / 2.0)
+                lx = angle.vertex.x + (angle.radius + 40.0) * math.cos(mid_deg)
+                ly = angle.vertex.y + (angle.radius + 40.0) * math.sin(mid_deg)
+                label = QGraphicsSimpleTextItem(angle.text)
+                label.setFont(self._dim_font)
+                label.setBrush(self._dim_text_brush)
+                label.setPos(
+                    lx - label.boundingRect().width() / 2.0,
+                    -ly - label.boundingRect().height() / 2.0,
+                )
+                self._scene.addItem(label)
+                pts.append(Point(lx, -ly))
 
         # Enquadra tubos + rodas com margem; refeito a cada resize.
         if pts:

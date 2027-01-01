@@ -274,6 +274,23 @@ caixa alta condensada; valores numéricos em monoespaçada; cabeçalho com marca
 painel esquerdo rolável reúne geometria, padrões de montagem e bike fit; à
 direita ficam o desenho técnico e os cartões de cotas e verificações.
 
+## Cotas gráficas e desenho 2D (`bicicad.dimensions`)
+
+`build_dimensions(geom)` devolve as cotas desenhadas no canvas e no SVG:
+
+- **Lineares** (linha de cota + duas setas + texto): `stack`, `reach`, `ett`,
+  `wheelbase`, `front_center`, `chainstay` (paralela ao tubo, mesmo
+  comprimento real), `bb_drop`, `standover` e `offset`.
+- **Angulares** (arco): `seat_angle` no BB (entre a horizontal traseira e o
+  eixo do tubo do selim) e `head_angle` na base do tubo de direção.
+- **Linha do solo** em `y = bb_drop - wheel_radius`, estendida além dos pneus.
+
+Cores: cotas `#6930c3`, texto `#4a2a85`, solo `#8a94a3`. O canvas desenha
+tudo como itens `QGraphics*` e oferece zoom (`+`/`−`/`Ctrl`+roda), enquadrar
+(`0`) e alternar cotas (`D`, menu **Exibir**). A exportação SVG inclui as
+cotas por padrão e aceita `SvgConfig(show_dimensions=False)` para o desenho
+limpo (sem textos, cotas e linha do solo).
+
 ## Saída SVG
 
 - Camada: quadro (tubos, inclui lâmina do garfo e offset)

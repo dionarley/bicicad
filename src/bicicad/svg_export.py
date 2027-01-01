@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from .bikefit import FIT_BODY_COLOR, FIT_MARKER_COLOR, FitResult
+from .dimensions import (
+    DIM_COLOR,
+    DIM_TEXT_COLOR,
+    GROUND_COLOR,
+    arc_points,
+    build_dimensions,
+)
 from .geometry import (
     AXLE_LINE_COLOR,
     AXLE_LINE_DASHARRAY,
@@ -23,6 +31,7 @@ class SvgConfig:
     stroke_width: float = 2.0
     stroke_color: str = "#1a1a2e"
     fill_color: str = "none"
+    show_dimensions: bool = True
 
 
 def _bounds(points: list[Point]) -> tuple[float, float, float, float]:
@@ -86,6 +95,18 @@ def export_frame_svg(
                 Point(fit.shoulder_x_mm, fit.shoulder_y_mm),
             ]
         )
+
+    dims = build_dimensions(geom)
+    if cfg.show_dimensions:
+        for dim in dims.linear:
+            all_points.extend([dim.dim_a, dim.dim_b])
+        for angle in dims.angles:
+            all_points.extend(
+                arc_points(
+                    angle.vertex, angle.start_deg, angle.end_deg, angle.radius * 1.5
+                )
+            )
+        all_points.extend(dims.ground)
 
     min_x, min_y, max_x, max_y = _bounds(all_points)
 
@@ -193,6 +214,86 @@ def export_frame_svg(
     lines.append(f'  <circle cx="{bmx:.2f}" cy="{bmy:.2f}" r="4" fill="{cfg.stroke_color}"/>')
     lines.append(f'  <circle cx="{rx:.2f}" cy="{ry:.2f}" r="3" fill="{cfg.stroke_color}"/>')
     lines.append(f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="3" fill="{cfg.stroke_color}"/>')
+
+    # Linha do solo, cotas lineares e angulares (fase P0 do desenho 2D)
+    if cfg.show_dimensions:
+        g1 = t(dims.ground[0])
+        g2 = t(dims.ground[1])
+        lines.append(
+            f'  <line x1="{g1[0]:.2f}" y1="{g1[1]:.2f}" '
+            f'x2="{g2[0]:.2f}" y2="{g2[1]:.2f}" '
+            f'stroke="{GROUND_COLOR}" stroke-width="1.2" />'
+        )
+
+        arrow_len = 14.0
+        arrow_half = 5.0
+        for dim in dims.linear:
+            a = Point(dim.dim_a.x, dim.dim_a.y)
+            b = Point(dim.dim_b.x, dim.dim_b.y)
+            dx = b.x - a.x
+            dy = b.y - a.y
+            length = math.hypot(dx, dy)
+            if length < 1e-6:
+                continue
+            ux, uy = dx / length, dy / length
+            nx, ny = -uy, ux
+            ax, ay = t(a)
+            bx, by = t(b)
+            lines.append(
+                f'  <line x1="{ax:.2f}" y1="{ay:.2f}" x2="{bx:.2f}" y2="{by:.2f}" '
+                f'stroke="{DIM_COLOR}" stroke-width="1.1" />'
+            )
+            for tip, sign in ((a, 1.0), (b, -1.0)):
+                base = Point(
+                    tip.x + sign * ux * arrow_len,
+                    tip.y + sign * uy * arrow_len,
+                )
+                p1 = Point(base.x + nx * arrow_half, base.y + ny * arrow_half)
+                p2 = Point(base.x - nx * arrow_half, base.y - ny * arrow_half)
+                pts = [t(tip), t(p1), t(p2)]
+                pts_str = " ".join(f"{px:.2f},{py:.2f}" for px, py in pts)
+                lines.append(
+                    f'  <polygon points="{pts_str}" fill="{DIM_COLOR}" '
+                    f'stroke="none" />'
+                )
+            # Texto da cota, deslocado perpendicularmente no meio do segmento.
+            mid = Point(
+                a.x + dx * 0.5 + nx * 12.0,
+                a.y + dy * 0.5 + ny * 12.0,
+            )
+            mx, my = t(mid)
+            lines.append(
+                f'  <text x="{mx:.2f}" y="{my:.2f}" text-anchor="middle" '
+                f'font-family="DejaVu Sans, sans-serif" font-size="13" '
+                f'fill="{DIM_TEXT_COLOR}">{dim.text}</text>'
+            )
+
+        for angle in dims.angles:
+            pts = arc_points(
+                angle.vertex,
+                angle.start_deg,
+                angle.end_deg,
+                angle.radius,
+            )
+            d = " ".join(
+                ("M" if i == 0 else "L") + f" {t(pt)[0]:.2f} {t(pt)[1]:.2f}"
+                for i, pt in enumerate(pts)
+            )
+            lines.append(
+                f'  <path d="{d}" fill="none" stroke="{DIM_COLOR}" '
+                f'stroke-width="1.1" />'
+            )
+            mid_deg = math.radians((angle.start_deg + angle.end_deg) / 2.0)
+            label_pt = Point(
+                angle.vertex.x + (angle.radius + 26.0) * math.cos(mid_deg),
+                angle.vertex.y + (angle.radius + 26.0) * math.sin(mid_deg),
+            )
+            lx, ly = t(label_pt)
+            lines.append(
+                f'  <text x="{lx:.2f}" y="{ly:.2f}" text-anchor="middle" '
+                f'font-family="DejaVu Sans, sans-serif" font-size="13" '
+                f'fill="{DIM_TEXT_COLOR}">{angle.text}</text>'
+            )
 
     lines.append('</svg>')
 

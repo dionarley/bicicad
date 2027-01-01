@@ -38,6 +38,14 @@ A janela pode **salvar e abrir projetos** (`.bicicad.json`) com geometria,
 medidas de bike fit e padrões de montagem; o arquivo é validado na leitura e
 campos desconhecidos são rejeitados.
 
+O desenho técnico 2D traz **cotas gráficas** com setas e linhas de cota
+(stack, reach, ETT, wheelbase, front center, chainstay, queda do BB,
+standover, offset e ângulos do selim e da direção), **linha do solo** e
+hierarquia de traços (quadro em traço principal, rodas mais leves, linha
+auxiliar tracejada). No canvas, `+`/`−` ou `Ctrl` + roda ampliam/reduzem,
+`0` reenquadra tudo e `D` liga/desliga as cotas; no SVG, `SvgConfig` aceita
+`show_dimensions=False` para exportação limpa.
+
 O seletor **Roda (ISO/ETRTO)** converte o tamanho do pneu em raio externo
 (`BSD/2 + largura do pneu`): 700C x 25 → 336 mm, 700C x 40 → 351 mm,
 29 x 2.25 → 368 mm, 650B x 47 → 339 mm, 26 x 2.1 → 332,5 mm,

@@ -200,12 +200,41 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
 
+        view_menu = menu_bar.addMenu("E&xibir")
+
+        zoom_in_action = QAction("Aumentar &zoom", self)
+        zoom_in_action.setShortcuts([QKeySequence("+"), QKeySequence("Ctrl+=")])
+        zoom_in_action.triggered.connect(lambda: self._canvas.zoom_in())
+        view_menu.addAction(zoom_in_action)
+
+        zoom_out_action = QAction("Diminuir &zoom", self)
+        zoom_out_action.setShortcuts([QKeySequence("-"), QKeySequence("Ctrl+-")])
+        zoom_out_action.triggered.connect(lambda: self._canvas.zoom_out())
+        view_menu.addAction(zoom_out_action)
+
+        fit_action = QAction("&Enquadrar tudo", self)
+        fit_action.setShortcuts([QKeySequence("0"), QKeySequence("Ctrl+0")])
+        fit_action.triggered.connect(self._canvas.fit_all)
+        view_menu.addAction(fit_action)
+
+        view_menu.addSeparator()
+
+        self._dims_action = QAction("Mostrar &cotas", self)
+        self._dims_action.setCheckable(True)
+        self._dims_action.setChecked(True)
+        self._dims_action.setShortcut(QKeySequence("D"))
+        self._dims_action.toggled.connect(self._on_dimensions_toggled)
+        view_menu.addAction(self._dims_action)
+
         help_menu = menu_bar.addMenu("&Ajuda")
         about_action = QAction("&Sobre", self)
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
 
     # ------------------------------------------------------------- state
+    def _on_dimensions_toggled(self, visible: bool) -> None:
+        self._canvas.set_show_dimensions(visible)
+
     def _apply_initial_state(self) -> None:
         self._canvas.set_geometry(self._geom)
         self._canvas.set_fit(self._fit)
