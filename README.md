@@ -33,6 +33,12 @@ como um segmento perpendicular no fim da lâmina, junto ao eixo dianteiro.
 Uma linha imaginária vermelha tracejada, paralela ao garfo/direção, cruza o
 centro do eixo dianteiro (do solo até a altura da coroa), no canvas e no SVG.
 
+O painel **Bike fit** calcula altura e recuo do selim (LeMond 0,883 × entreperna
+ou regra dos 109%), altura do guidão, drop e alcance a partir das medidas do
+ciclista (entreperna, pedivela, mesa, ângulo da mesa, espaçadores e avanço do
+selim), com avisos para canote curto/longo e espaçadores excessivos. Os pontos
+do selim e do guidão aparecem como marcadores azuis no canvas e no SVG.
+
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em
 `src/bicicad/kinematics/solver.py`.

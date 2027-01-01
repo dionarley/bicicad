@@ -132,10 +132,37 @@ do eixo de direção pela distância do offset e é desenhada **vermelha e
 tracejada** (`AXLE_LINE_COLOR = "#d00000"`, `stroke-dasharray="8 6"`) tanto no
 canvas Qt quanto no SVG.
 
+## Bike fit (`bicicad.bikefit`)
+
+Calcula a posição do selim e do guidão a partir das medidas do ciclista:
+
+- **Altura do selim (LeMond)**: `0,883 × entreperna` (BB → referência do
+  selim), método padrão.
+- **Regra dos 109%**: `selim → eixo do pedal no BDC = 1,09 × entreperna`;
+  descontando o pedivela, a altura no BB é `1,09 × entreperna − pedivela`.
+- **Posição do selim**: sobre o eixo do tubo do selim, a `saddle_height` do BB;
+  o avanço no trilho (`saddle_rail_offset`, ±30 mm) move na horizontal
+  mantendo a altura medida a partir do BB.
+- **Guidão**: parte do topo do tubo de direção, sobe `spacer_stack` ao longo
+  do eixo de direção e avança `stem_length` na direção da mesa. O ângulo da
+  mesa é relativo à perpendicular ao tubo de direção (0° = perpendicular,
+  −6° = para baixo, +17° = horizontal com direção a 73°).
+- **Resultados**: altura do selim, recuo (setback), exposição do canote,
+  altura do guidão, drop selim–guidão e alcance selim–guidão.
+- **Avisos** (não bloqueiam): canote exposto < 70 mm ou > 350 mm, espaçadores
+  > 40 mm.
+- **Faixas** (`FIT_FIELDS`): entreperna 650–1000 mm, pedivela 150–200 mm,
+  mesa 50–150 mm, ângulo da mesa −25° a +25°, espaçadores 0–60 mm, avanço do
+  selim −30 a +30 mm.
+
+No canvas e no SVG os marcadores de bike fit (referência do selim e centro do
+guidão) são círculos azuis (`FIT_MARKER_COLOR = "#1f6feb"`).
+
 ## Saída SVG
 
 - Camada: quadro (tubos, inclui lâmina do garfo e offset)
 - Camada auxiliar: linha vermelha tracejada paralela à direção pelo eixo dianteiro
+- Camada de bike fit (opcional): marcadores do selim e do guidão
 - Camada: rodas (círculos)
 - Camada: cotas (dimensões) — planejado
 - Unidades: mm (viewBox em mm)

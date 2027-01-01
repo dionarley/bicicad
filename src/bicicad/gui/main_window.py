@@ -16,8 +16,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..bikefit import FitResult, FitInput, compute_bike_fit
 from ..geometry import FrameParams, calculate_geometry
 from ..svg_export import SvgConfig, export_frame_svg
+from .bikefit_panel import BikeFitPanel
 from .canvas import FrameCanvas
 from .parameters import ParametersPanel
 
@@ -31,6 +33,7 @@ class MainWindow(QMainWindow):
 
         self._params = FrameParams()
         self._geom = calculate_geometry(self._params)
+        self._fit: FitResult = compute_bike_fit(self._params, FitInput())
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -41,10 +44,20 @@ class MainWindow(QMainWindow):
         self._params_panel = ParametersPanel()
         self._params_panel.parameters_changed.connect(self._on_parameters_changed)
 
+        left = QWidget()
+        left_layout = QVBoxLayout(left)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.addWidget(self._params_panel)
+
+        self._bikefit_panel = BikeFitPanel()
+        self._bikefit_panel.fit_changed.connect(self._on_fit_changed)
+        left_layout.addWidget(self._bikefit_panel)
+
         self._canvas = FrameCanvas()
         self._canvas.set_geometry(self._geom)
+        self._canvas.set_fit(self._fit)
 
-        splitter.addWidget(self._params_panel)
+        splitter.addWidget(left)
         splitter.addWidget(self._canvas)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
@@ -79,6 +92,11 @@ class MainWindow(QMainWindow):
         self._params = params
         self._geom = calculate_geometry(params)
         self._canvas.set_geometry(self._geom)
+        self._bikefit_panel.set_frame_params(params)
+
+    def _on_fit_changed(self, fit: FitResult) -> None:
+        self._fit = fit
+        self._canvas.set_fit(fit)
 
     def _export_svg(self) -> None:
         if self._geom is None:
@@ -101,7 +119,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            export_frame_svg(self._geom, path, SvgConfig())
+            export_frame_svg(self._geom, path, SvgConfig(), fit=self._fit)
             QMessageBox.information(
                 self, "Exportação concluída", f"Arquivo salvo em:\n{path}"
             )

@@ -72,6 +72,27 @@ def _run_smoke_checks(window) -> None:
         and item.pen().style() == Qt.PenStyle.DashLine
     ]
     assert len(aux) == 1
+
+    # Bike fit: painel presente, resultado coerente e marcadores no canvas.
+    fit_panel = window._bikefit_panel
+    res = fit_panel.current_result()
+    assert res is not None
+    assert abs(res.saddle_height_mm - 0.883 * 840.0) < 1e-6
+    assert "741.7" in fit_panel.result_label.text()
+    fit_panel.spins["inseam_mm"].setValue(860.0)
+    res2 = fit_panel.current_result()
+    assert res2 is not None
+    assert abs(res2.saddle_height_mm - 0.883 * 860.0) < 1e-6
+    assert window._fit.saddle_height_mm == res2.saddle_height_mm
+    from PySide6.QtWidgets import QGraphicsEllipseItem
+    from .bikefit import FIT_MARKER_COLOR
+    markers = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsEllipseItem)
+        and item.pen().color() == QColor(FIT_MARKER_COLOR)
+    ]
+    assert len(markers) == 2
     print("GUI_VALIDATION_OK")
 
 

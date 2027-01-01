@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .bikefit import FIT_MARKER_COLOR, FitResult
 from .geometry import (
     AXLE_LINE_COLOR,
     AXLE_LINE_DASHARRAY,
@@ -51,7 +52,12 @@ def _point_str(p: Point, cfg: SvgConfig) -> str:
     return f"{p[0]:.2f},{p[1]:.2f}"
 
 
-def export_frame_svg(geom: FrameGeometry, path: str, cfg: SvgConfig | None = None) -> None:
+def export_frame_svg(
+    geom: FrameGeometry,
+    path: str,
+    cfg: SvgConfig | None = None,
+    fit: FitResult | None = None,
+) -> None:
     """Gera um arquivo SVG com o desenho lateral do quadro."""
 
     if cfg is None:
@@ -69,6 +75,13 @@ def export_frame_svg(geom: FrameGeometry, path: str, cfg: SvgConfig | None = Non
     all_points.append(geom.bb)
     axle_top, axle_bottom = axle_steering_line(geom)
     all_points.extend([axle_top, axle_bottom])
+    if fit is not None:
+        all_points.extend(
+            [
+                Point(fit.saddle_x_mm, fit.saddle_y_mm),
+                Point(fit.bar_x_mm, fit.bar_y_mm),
+            ]
+        )
 
     min_x, min_y, max_x, max_y = _bounds(all_points)
 
@@ -132,6 +145,17 @@ def export_frame_svg(geom: FrameGeometry, path: str, cfg: SvgConfig | None = Non
         f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="{params.wheel_radius_mm * scale:.2f}" '
         f'fill="none" stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}"/>'
     )
+
+    # Marcadores de bike fit: referência do selim e centro do guidão
+    if fit is not None:
+        sx, sy = t(Point(fit.saddle_x_mm, fit.saddle_y_mm))
+        bx, by = t(Point(fit.bar_x_mm, fit.bar_y_mm))
+        for cx, cy in ((sx, sy), (bx, by)):
+            lines.append(
+                f'  <circle cx="{cx:.2f}" cy="{cy:.2f}" r="6" '
+                f'stroke="{FIT_MARKER_COLOR}" fill="{FIT_MARKER_COLOR}" '
+                f'stroke-width="{cfg.stroke_width:.2f}"/>'
+            )
 
     # Pontos principais
     bmx, bmy = t(geom.bb)

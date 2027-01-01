@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QGraphicsView,
 )
 
+from ..bikefit import FIT_MARKER_COLOR, FitResult
 from ..geometry import (
     AXLE_LINE_COLOR,
     FrameGeometry,
@@ -41,13 +42,22 @@ class FrameCanvas(QGraphicsView):
         self._aux_pen = QPen(QColor(AXLE_LINE_COLOR), 1.5, Qt.PenStyle.DashLine)
         self._aux_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 
+        self._fit_pen = QPen(QColor(FIT_MARKER_COLOR), 2)
+        self._fit_brush = QColor(FIT_MARKER_COLOR)
+
         self._wheel_radius_mm: float = 336.0
         self._geom: FrameGeometry | None = None
+        self._fit: FitResult | None = None
 
     def set_geometry(self, geom: FrameGeometry) -> None:
         """Atualiza a geometria e redesenha o canvas."""
         self._geom = geom
         self._wheel_radius_mm = geom.params.wheel_radius_mm
+        self._redraw()
+
+    def set_fit(self, fit: FitResult | None) -> None:
+        """Atualiza os marcadores de bike fit (selim e guidão) e redesenha."""
+        self._fit = fit
         self._redraw()
 
     def resizeEvent(self, event) -> None:  # noqa: N802 (API Qt)
@@ -124,6 +134,23 @@ class FrameCanvas(QGraphicsView):
             dot.setPen(self._dot_pen)
             dot.setBrush(self._dot_brush)
             self._scene.addItem(dot)
+
+        # Marcadores de bike fit: referência do selim e centro do guidão
+        if self._fit is not None:
+            for x_mm, y_mm in (
+                (self._fit.saddle_x_mm, self._fit.saddle_y_mm),
+                (self._fit.bar_x_mm, self._fit.bar_y_mm),
+            ):
+                r = 8.0
+                marker = QGraphicsEllipseItem(
+                    x_mm - r, -y_mm - r, 2 * r, 2 * r
+                )
+                marker.setPen(self._fit_pen)
+                marker.setBrush(self._fit_brush)
+                self._scene.addItem(marker)
+                pts.extend(
+                    [Point(x_mm - r, -y_mm - r), Point(x_mm + r, -y_mm + r)]
+                )
 
         # Enquadra tubos + rodas com margem; refeito a cada resize.
         if pts:

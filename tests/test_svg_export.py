@@ -103,3 +103,23 @@ def test_export_contem_linha_imaginaria_vermelha_segmentada(tmp_path) -> None:
     model_len = math.hypot(p2.x - p1.x, p2.y - p1.y)
     assert math.hypot(x2 - x1, y2 - y1) > 100.0
     assert model_len > 100.0
+
+
+def test_export_inclui_marcadores_de_bikefit(tmp_path) -> None:
+    from bicicad.bikefit import FIT_MARKER_COLOR, FitInput, compute_bike_fit
+
+    params = FrameParams()
+    geom = calculate_geometry(params)
+    fit = compute_bike_fit(params, FitInput())
+    out = tmp_path / "frame.svg"
+    export_frame_svg(geom, str(out), fit=fit)
+
+    root = ET.parse(str(out)).getroot()
+    ns = "{http://www.w3.org/2000/svg}"
+    markers = [
+        el
+        for tag in ("ellipse", "circle")
+        for el in root.findall(f"{ns}{tag}")
+        if el.get("stroke") == FIT_MARKER_COLOR
+    ]
+    assert len(markers) == 2

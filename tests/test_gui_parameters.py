@@ -149,3 +149,78 @@ def test_canvas_desenha_linha_imaginaria_vermelha_segmentada(app) -> None:
     for (x, y), (ex, ey) in zip(sorted(drawn), sorted(expected)):
         assert x == pytest.approx(ex, abs=1e-6)
         assert y == pytest.approx(ey, abs=1e-6)
+
+
+def test_bikefit_panel_calcula_e_emite_resultado(app) -> None:
+    from bicicad.bikefit import FIT_FIELDS, FitInput, FitResult
+    from bicicad.gui.bikefit_panel import BikeFitPanel
+
+    panel = BikeFitPanel()
+    assert set(panel.spins.keys()) == {f.attr for f in FIT_FIELDS}
+    emitted: list[FitResult] = []
+    panel.fit_changed.connect(emitted.append)
+
+    res = panel.current_result()
+    assert res is not None
+    assert res.saddle_height_mm == pytest.approx(0.883 * 840.0)
+    assert "741.7" in panel.result_label.text()
+    assert "216.9" in panel.result_label.text()  # recuo do selim
+
+    panel.spins["inseam_mm"].setValue(860.0)
+    res2 = panel.current_result()
+    assert res2 is not None
+    assert res2.saddle_height_mm == pytest.approx(0.883 * 860.0)
+    assert emitted and emitted[-1].saddle_height_mm == pytest.approx(0.883 * 860.0)
+    assert "759.4" in panel.result_label.text()
+
+    # Método dos 109% selecionável no combo.
+    panel.method_combo.setCurrentIndex(panel.method_combo.findData("109"))
+    assert panel.get_fit_input().method == "109"
+    res3 = panel.current_result()
+    assert res3 is not None
+    assert res3.saddle_height_mm == pytest.approx(1.09 * 860.0 - 172.5)
+
+
+def test_bikefit_acompanha_parametros_do_quadro(app) -> None:
+    from bicicad.gui.bikefit_panel import BikeFitPanel
+
+    panel = BikeFitPanel()
+    r73 = panel.current_result()
+    assert r73 is not None
+    panel.set_frame_params(FrameParams(seat_tube_angle_deg=67.0))
+    r67 = panel.current_result()
+    assert r67 is not None
+    # Tubo mais slack: selim recua mais (setback maior).
+    assert r67.saddle_setback_mm > r73.saddle_setback_mm
+    assert "recuo" in panel.result_label.text()
+
+
+def test_canvas_desenha_marcadores_de_bikefit(app) -> None:
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QGraphicsEllipseItem
+
+    from bicicad.bikefit import FIT_MARKER_COLOR, FitInput, compute_bike_fit
+
+    canvas = FrameCanvas()
+    canvas.resize(900, 700)
+    geom = calculate_geometry(FrameParams())
+    fit = compute_bike_fit(FrameParams(), FitInput())
+    canvas.set_geometry(geom)
+    canvas.set_fit(fit)
+
+    markers = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsEllipseItem)
+        and item.pen().color() == QColor(FIT_MARKER_COLOR)
+    ]
+    assert len(markers) == 2
+    centers = {
+        (round(m.rect().center().x(), 3), round(-m.rect().center().y(), 3))
+        for m in markers
+    }
+    assert (round(fit.saddle_x_mm, 3), round(fit.saddle_y_mm, 3)) in centers
+    assert (round(fit.bar_x_mm, 3), round(fit.bar_y_mm, 3)) in centers
+    rect = canvas.sceneRect()
+    assert rect.contains(fit.saddle_x_mm, -fit.saddle_y_mm)
+    assert rect.contains(fit.bar_x_mm, -fit.bar_y_mm)
