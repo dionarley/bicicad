@@ -285,3 +285,36 @@ def test_tubo_do_selim_inclina_para_tras() -> None:
     steep = calculate_geometry(replace(FrameParams(), seat_tube_angle_deg=79.0))
     slack = calculate_geometry(replace(FrameParams(), seat_tube_angle_deg=67.0))
     assert steep.seat_tube_top.x > slack.seat_tube_top.x
+
+
+def test_modelos_por_categoria_sao_realistas_e_validos() -> None:
+    """Presets de quadro por categoria: modelos reais, validados e variados.
+
+    Cada categoria deve gerar geometria válida (trail, ângulo do tubo
+    superior, altura de BB) e usar um raio de roda da tabela ISO/ETRTO.
+    """
+    from bicicad.geometry import FRAME_PRESETS, WHEEL_PRESETS
+
+    keys = [p.key for p in FRAME_PRESETS]
+    labels = [p.label for p in FRAME_PRESETS]
+    assert len(FRAME_PRESETS) >= 8
+    assert len(set(keys)) == len(keys)
+    assert len(set(labels)) == len(labels)
+
+    wheels = {round(w.radius_mm, 3) for w in WHEEL_PRESETS}
+    for preset in FRAME_PRESETS:
+        assert preset.key and preset.label and preset.category
+        validate_params(preset.params)
+        geom = calculate_geometry(preset.params)
+        assert abs(geom.front_axle.y - preset.params.bb_drop_mm) < 1e-6
+        assert round(preset.params.wheel_radius_mm, 3) in wheels
+
+    # Categorias principais presentes.
+    joined = " ".join(p.label.lower() for p in FRAME_PRESETS)
+    for word in ("estrada", "gravel", "mtb", "pista", "bmx", "urbana", "dobrável"):
+        assert word in joined, f"categoria ausente: {word}"
+    # Não pode ser só estrada/gravel: precisa haver variação real de direção.
+    head_angles = [p.params.head_tube_angle_deg for p in FRAME_PRESETS]
+    assert max(head_angles) - min(head_angles) >= 10.0
+    assert any(p.params.bb_drop_mm < 0 for p in FRAME_PRESETS)
+    assert any(p.params.bb_drop_mm >= 70 for p in FRAME_PRESETS)

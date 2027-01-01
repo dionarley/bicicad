@@ -15,6 +15,7 @@ def _run_smoke_checks(window) -> None:
 
     from .geometry import (
         AXLE_LINE_COLOR,
+        FRAME_PRESETS,
         PARAM_FIELDS,
         WHEEL_PRESETS,
         validate_params,
@@ -72,6 +73,21 @@ def _run_smoke_checks(window) -> None:
         and item.pen().style() == Qt.PenStyle.DashLine
     ]
     assert len(aux) == 1
+
+    # Modelos por categoria: combo aplica geometria completa e volta ao padrão.
+    assert panel.category_combo.count() == len(FRAME_PRESETS)
+    assert panel.category_combo.currentData() == "estrada_corrida"
+    panel.category_combo.setCurrentIndex(
+        panel.category_combo.findData("mtb_trail")
+    )
+    assert panel.spins["head_tube_angle_deg"].value() == 64.0
+    assert panel.wheel_combo.currentText() == "29 x 2.4"
+    assert panel.spins["wheel_radius_mm"].value() == 372.0
+    panel.category_combo.setCurrentIndex(
+        panel.category_combo.findData("estrada_corrida")
+    )
+    assert panel.get_parameters() == panel._last_valid
+    assert panel.spins["head_tube_angle_deg"].value() == 72.5
 
     # Bike fit: painel presente, resultado coerente e marcadores no canvas.
     fit_panel = window._bikefit_panel

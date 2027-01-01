@@ -201,6 +201,173 @@ class FrameParams:
     wheel_radius_mm: float = 336.0
 
 
+@dataclass(frozen=True)
+class FramePreset:
+    """Modelo de geometria de quadro por categoria/esporte."""
+
+    key: str
+    label: str
+    category: str
+    params: FrameParams
+
+
+# Modelos de quadro por categoria. Valores típicos de geometrias publicadas
+# (Wikipedia "Bicycle and motorcycle geometry" / "Bicycle frame", BikeCAD e
+# catálogos de fabricantes), todos validados por ``validate_params``.
+FRAME_PRESETS: tuple[FramePreset, ...] = (
+    FramePreset(
+        "estrada_corrida",
+        "Estrada corrida",
+        "Estrada",
+        FrameParams(),  # 700C x 25, direção e selim 73/72,5°
+    ),
+    FramePreset(
+        "estrada_endurance",
+        "Estrada endurance",
+        "Estrada",
+        FrameParams(
+            seat_tube_angle_deg=73.5,
+            head_tube_angle_deg=72.0,
+            seat_tube_length_mm=560.0,
+            head_tube_length_mm=180.0,
+            chainstay_length_mm=420.0,
+            fork_length_mm=380.0,
+            fork_offset_mm=50.0,
+            bb_drop_mm=75.0,
+            wheel_radius_mm=339.0,  # 700C x 28
+        ),
+    ),
+    FramePreset(
+        "gravel",
+        "Gravel",
+        "Gravel",
+        FrameParams(
+            seat_tube_angle_deg=73.5,
+            head_tube_angle_deg=71.0,
+            seat_tube_length_mm=540.0,
+            head_tube_length_mm=150.0,
+            chainstay_length_mm=430.0,
+            fork_length_mm=400.0,
+            fork_offset_mm=50.0,
+            bb_drop_mm=78.0,
+            wheel_radius_mm=351.0,  # 700C x 40
+        ),
+    ),
+    FramePreset(
+        "mtb_xc",
+        "MTB XC 29",
+        "MTB",
+        FrameParams(
+            seat_tube_angle_deg=74.5,
+            head_tube_angle_deg=68.0,
+            seat_tube_length_mm=440.0,
+            head_tube_length_mm=100.0,
+            chainstay_length_mm=435.0,
+            fork_length_mm=500.0,
+            fork_offset_mm=44.0,
+            bb_drop_mm=45.0,
+            wheel_radius_mm=368.0,  # 29 x 2.25
+        ),
+    ),
+    FramePreset(
+        "mtb_trail",
+        "MTB Trail 29",
+        "MTB",
+        FrameParams(
+            seat_tube_angle_deg=76.0,
+            head_tube_angle_deg=64.0,
+            seat_tube_length_mm=420.0,
+            head_tube_length_mm=110.0,
+            chainstay_length_mm=435.0,
+            fork_length_mm=550.0,
+            fork_offset_mm=44.0,
+            bb_drop_mm=40.0,
+            wheel_radius_mm=372.0,  # 29 x 2.4
+        ),
+    ),
+    FramePreset(
+        "mtb_enduro",
+        "MTB Enduro/DH 27.5",
+        "MTB",
+        FrameParams(
+            seat_tube_angle_deg=76.0,
+            head_tube_angle_deg=63.0,
+            seat_tube_length_mm=410.0,
+            head_tube_length_mm=115.0,
+            chainstay_length_mm=445.0,
+            fork_length_mm=560.0,
+            fork_offset_mm=42.0,
+            bb_drop_mm=20.0,
+            wheel_radius_mm=353.0,  # 27.5 x 2.4
+        ),
+    ),
+    FramePreset(
+        "pista",
+        "Pista (track)",
+        "Pista",
+        FrameParams(
+            seat_tube_angle_deg=74.5,
+            head_tube_angle_deg=73.5,
+            seat_tube_length_mm=540.0,
+            head_tube_length_mm=120.0,
+            chainstay_length_mm=390.0,
+            fork_length_mm=370.0,
+            fork_offset_mm=45.0,
+            bb_drop_mm=55.0,
+            wheel_radius_mm=334.0,  # 700C x 23
+        ),
+    ),
+    FramePreset(
+        "bmx",
+        "BMX 20",
+        "BMX",
+        FrameParams(
+            seat_tube_angle_deg=73.0,
+            head_tube_angle_deg=74.0,
+            seat_tube_length_mm=400.0,
+            head_tube_length_mm=110.0,
+            chainstay_length_mm=340.0,
+            fork_length_mm=330.0,
+            fork_offset_mm=32.0,
+            bb_drop_mm=-36.0,
+            wheel_radius_mm=253.8,  # 20 x 2.0
+        ),
+    ),
+    FramePreset(
+        "urbana",
+        "Urbana / cidade 700C x 35",
+        "Urbana",
+        FrameParams(
+            seat_tube_angle_deg=70.0,
+            head_tube_angle_deg=70.0,
+            seat_tube_length_mm=520.0,
+            head_tube_length_mm=160.0,
+            chainstay_length_mm=450.0,
+            fork_length_mm=400.0,
+            fork_offset_mm=50.0,
+            bb_drop_mm=65.0,
+            wheel_radius_mm=346.0,  # 700C x 35
+        ),
+    ),
+    FramePreset(
+        "dobravel",
+        "Dobrável 20",
+        "Dobrável",
+        FrameParams(
+            seat_tube_angle_deg=73.0,
+            head_tube_angle_deg=70.0,
+            seat_tube_length_mm=420.0,
+            head_tube_length_mm=130.0,
+            chainstay_length_mm=400.0,
+            fork_length_mm=330.0,
+            fork_offset_mm=40.0,
+            bb_drop_mm=-20.0,
+            wheel_radius_mm=247.5,  # 20 x 1.75
+        ),
+    ),
+)
+
+
 @dataclass
 class Point:
     x: float

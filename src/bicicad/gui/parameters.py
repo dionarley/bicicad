@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..geometry import (
+    FRAME_PRESETS,
     PARAM_FIELDS,
     WHEEL_PRESETS,
     FrameParams,
@@ -42,6 +43,17 @@ class ParametersPanel(QWidget):
 
         group = QGroupBox("Geometria do Quadro (mm / graus)")
         form = QFormLayout(group)
+
+        self.category_combo = QComboBox()
+        self.category_combo.setPlaceholderText("Personalizado")
+        self.category_combo.setToolTip(
+            "Modelo de geometria por categoria (estrada, gravel, MTB, pista, "
+            "BMX, urbana, dobrável). Editar um valor volta para Personalizado."
+        )
+        for preset in FRAME_PRESETS:
+            self.category_combo.addItem(f"{preset.label}", preset.key)
+        self.category_combo.currentIndexChanged.connect(self._on_category_changed)
+        form.addRow("Categoria / modelo", self.category_combo)
 
         self.wheel_combo = QComboBox()
         self.wheel_combo.setPlaceholderText("Personalizado")
@@ -83,6 +95,31 @@ class ParametersPanel(QWidget):
         layout.addStretch()
 
         self._sync_wheel_combo(self._last_valid.wheel_radius_mm)
+        self._sync_category_combo(self._last_valid)
+
+    def _sync_category_combo(self, params: FrameParams) -> None:
+        index = -1
+        for i, preset in enumerate(FRAME_PRESETS):
+            if preset.params == params:
+                index = i
+                break
+        self._updating = True
+        try:
+            self.category_combo.setCurrentIndex(index)
+        finally:
+            self._updating = False
+
+    def _on_category_changed(self, index: int) -> None:
+        if self._updating or index < 0:
+            return
+        preset = FRAME_PRESETS[index]
+        self._updating = True
+        try:
+            for name, spin in self.spins.items():
+                spin.setValue(getattr(preset.params, name))
+        finally:
+            self._updating = False
+        self._emit_changed()
 
     def _sync_wheel_combo(self, radius_mm: float) -> None:
         index = -1
@@ -119,6 +156,7 @@ class ParametersPanel(QWidget):
         self.error_label.setText("")
         self.error_label.setVisible(False)
         self._sync_wheel_combo(params.wheel_radius_mm)
+        self._sync_category_combo(params)
         self.parameters_changed.emit(params)
 
     def _restore_last_valid(self) -> None:
@@ -131,6 +169,7 @@ class ParametersPanel(QWidget):
         finally:
             self._updating = False
         self._sync_wheel_combo(self._last_valid.wheel_radius_mm)
+        self._sync_category_combo(self._last_valid)
 
     def get_parameters(self) -> FrameParams:
         return FrameParams(**{name: spin.value() for name, spin in self.spins.items()})

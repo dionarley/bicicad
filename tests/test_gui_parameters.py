@@ -224,3 +224,47 @@ def test_canvas_desenha_marcadores_de_bikefit(app) -> None:
     rect = canvas.sceneRect()
     assert rect.contains(fit.saddle_x_mm, -fit.saddle_y_mm)
     assert rect.contains(fit.bar_x_mm, -fit.bar_y_mm)
+
+
+def test_combo_de_categorias_aplica_modelos_de_quadro(app) -> None:
+    from bicicad.geometry import FRAME_PRESETS
+
+    panel = ParametersPanel()
+    assert panel.category_combo.count() == len(FRAME_PRESETS)
+    assert panel.category_combo.placeholderText() == "Personalizado"
+
+    emitted: list[FrameParams] = []
+    panel.parameters_changed.connect(emitted.append)
+
+    # Padrão atual é o modelo de estrada corrida.
+    assert panel.category_combo.currentData() == "estrada_corrida"
+    assert panel.get_parameters() == FrameParams()
+
+    # Selecionar MTB trail aplica todos os parâmetros do modelo.
+    idx = panel.category_combo.findData("mtb_trail")
+    assert idx >= 0
+    panel.category_combo.setCurrentIndex(idx)
+    preset = next(p for p in FRAME_PRESETS if p.key == "mtb_trail")
+    assert panel.get_parameters() == preset.params
+    assert emitted and emitted[-1] == preset.params
+    assert panel.spins["head_tube_angle_deg"].value() == pytest.approx(64.0)
+    assert panel.spins["wheel_radius_mm"].value() == pytest.approx(372.0)
+    assert panel.wheel_combo.currentText() == "29 x 2.4"
+    validate_params(panel.get_parameters())
+
+    # BMX: roda 20" e queda de BB negativa (eixo acima do BB).
+    panel.category_combo.setCurrentIndex(panel.category_combo.findData("bmx"))
+    assert panel.spins["wheel_radius_mm"].value() == pytest.approx(253.8)
+    assert panel.wheel_combo.currentText() == "20 x 2.0"
+    assert panel.spins["bb_drop_mm"].value() == pytest.approx(-36.0)
+
+    # Editar manualmente um parâmetro volta para "Personalizado".
+    panel.spins["seat_tube_angle_deg"].setValue(71.0)
+    assert panel.category_combo.currentIndex() == -1
+    assert panel.get_parameters().seat_tube_angle_deg == pytest.approx(71.0)
+    # Edição inválida é revertida e o modelo segue como Personalizado.
+    before = panel.get_parameters()
+    panel.spins["fork_offset_mm"].setValue(80.0)
+    assert panel.get_parameters() == before
+    assert panel.category_combo.currentIndex() == -1
+    assert panel.error_label.text() != ""

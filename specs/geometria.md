@@ -181,6 +181,28 @@ bb_drop = 70 mm
 wheel_radius = 336 mm   # 700C x 25 (aro 622 + pneu 25 mm)
 ```
 
+## Modelos por categoria (`FRAME_PRESETS`)
+
+A GUI traz um combo "Categoria / modelo" que aplica um conjunto completo de
+parâmetros validado (`validate_params`). Editar qualquer valor manualmente
+volta o combo para "Personalizado".
+
+| Categoria | Modelo | Selim / Direção (°) | Selim / Direção (mm) | CS / Garfo / Offset (mm) | Queda BB (mm) | Roda |
+|---|---|---|---|---|---|---|
+| Estrada | Estrada corrida | 73,0 / 72,5 | 520 / 120 | 410 / 390 / 50 | 70 | 700C x 25 (336) |
+| Estrada | Estrada endurance | 73,5 / 72,0 | 560 / 180 | 420 / 380 / 50 | 75 | 700C x 28 (339) |
+| Gravel | Gravel | 73,5 / 71,0 | 540 / 150 | 430 / 400 / 50 | 78 | 700C x 40 (351) |
+| MTB | MTB XC 29 | 74,5 / 68,0 | 440 / 100 | 435 / 500 / 44 | 45 | 29 x 2.25 (368) |
+| MTB | MTB Trail 29 | 76,0 / 64,0 | 420 / 110 | 435 / 550 / 44 | 40 | 29 x 2.4 (372) |
+| MTB | MTB Enduro/DH 27.5 | 76,0 / 63,0 | 410 / 115 | 445 / 560 / 42 | 20 | 27.5 x 2.4 (353) |
+| Pista | Pista (track) | 74,5 / 73,5 | 540 / 120 | 390 / 370 / 45 | 55 | 700C x 23 (334) |
+| BMX | BMX 20 | 73,0 / 74,0 | 400 / 110 | 340 / 330 / 32 | −36 | 20 x 2.0 (253,8) |
+| Urbana | Urbana / cidade | 70,0 / 70,0 | 520 / 160 | 450 / 400 / 50 | 65 | 700C x 35 (346) |
+| Dobrável | Dobrável 20 | 73,0 / 70,0 | 420 / 130 | 400 / 330 / 40 | −20 | 20 x 1.75 (247,5) |
+
+Fontes dos valores típicos: Wikipedia "Bicycle and motorcycle geometry" e
+"Bicycle frame", BikeCAD, Sheldon Brown (tamanhos ISO/ETRTO).
+
 ## Geometrias reais usadas nos testes
 
 - **Estrada (padrão)**: `seat 73° / head 72,5° / selim 520 / direção 120 /
