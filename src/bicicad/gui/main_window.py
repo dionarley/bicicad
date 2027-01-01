@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
     QMessageBox,
+    QScrollArea,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -53,11 +54,16 @@ class MainWindow(QMainWindow):
         self._bikefit_panel.fit_changed.connect(self._on_fit_changed)
         left_layout.addWidget(self._bikefit_panel)
 
+        left_scroll = QScrollArea()
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setWidget(left)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
         self._canvas = FrameCanvas()
         self._canvas.set_geometry(self._geom)
         self._canvas.set_fit(self._fit)
 
-        splitter.addWidget(left)
+        splitter.addWidget(left_scroll)
         splitter.addWidget(self._canvas)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)

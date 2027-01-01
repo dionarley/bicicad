@@ -53,6 +53,16 @@ class BikeFitPanel(QGroupBox):
         self._method_combo.addItem("Regra dos 109%", "109")
         self._method_combo.currentIndexChanged.connect(self._recompute)
         form.addRow("Método", self._method_combo)
+
+        self._style_combo = QComboBox()
+        self._style_combo.addItem("Equilibrado", "balanced")
+        self._style_combo.addItem("Força (pedivela +5 mm)", "power")
+        self._style_combo.addItem("Cadência (pedivela -5 mm)", "cadence")
+        self._style_combo.setToolTip(
+            "Estilo de pedalada usado na sugestão de comprimento do pedivela."
+        )
+        self._style_combo.currentIndexChanged.connect(self._recompute)
+        form.addRow("Estilo de pedalada", self._style_combo)
         layout.addLayout(form)
 
         self._result_label = QLabel()
@@ -75,6 +85,10 @@ class BikeFitPanel(QGroupBox):
         return self._method_combo
 
     @property
+    def style_combo(self) -> QComboBox:
+        return self._style_combo
+
+    @property
     def result_label(self) -> QLabel:
         return self._result_label
 
@@ -84,7 +98,11 @@ class BikeFitPanel(QGroupBox):
 
     def get_fit_input(self) -> FitInput:
         values = {attr: spin.value() for attr, spin in self._spins.items()}
-        return FitInput(method=self._method_combo.currentData(), **values)
+        return FitInput(
+            method=self._method_combo.currentData(),
+            riding_style=self._style_combo.currentData(),
+            **values,
+        )
 
     def set_frame_params(self, params: FrameParams) -> None:
         self._frame = params
@@ -108,7 +126,14 @@ class BikeFitPanel(QGroupBox):
             f"{res.exposed_seatpost_mm:.1f} mm)\n"
             f"Guidão: {res.bar_y_mm:.1f} mm de altura, drop "
             f"{res.bar_drop_mm:.1f} mm, alcance selim–guidão "
-            f"{res.saddle_to_bar_reach_mm:.1f} mm"
+            f"{res.saddle_to_bar_reach_mm:.1f} mm\n"
+            f"Tronco: {res.torso_type} (razão {res.torso_ratio:.2f}) | "
+            f"Pedivela sugerido: {res.recommended_crank_mm:.0f} mm | "
+            f"Guidão sugerido: {res.recommended_bar_width_mm:.0f} mm\n"
+            f"Joelho (3h): {res.knee_over_pedal_mm:+.0f} mm em relação ao eixo "
+            f"do pedal | flexão no BDC: {res.knee_flexion_bdc_deg:.1f}°\n"
+            f"Ombro: ângulo tronco–braço {res.shoulder_angle_deg:.1f}° "
+            f"(referência ~90°)"
         )
         self._warnings_label.setText("\n".join(f"⚠ {w}" for w in res.warnings))
         self.fit_changed.emit(res)

@@ -123,3 +123,22 @@ def test_export_inclui_marcadores_de_bikefit(tmp_path) -> None:
         if el.get("stroke") == FIT_MARKER_COLOR
     ]
     assert len(markers) == 2
+
+
+def test_export_inclui_manequim_do_bikefit(tmp_path) -> None:
+    from bicicad.bikefit import FIT_BODY_COLOR, FitInput, compute_bike_fit
+
+    params = FrameParams()
+    geom = calculate_geometry(params)
+    fit = compute_bike_fit(params, FitInput())
+    out = tmp_path / "frame.svg"
+    export_frame_svg(geom, str(out), fit=fit)
+
+    root = ET.parse(str(out)).getroot()
+    ns = "{http://www.w3.org/2000/svg}"
+    body = [
+        line
+        for line in root.findall(f"{ns}line")
+        if line.get("stroke") == FIT_BODY_COLOR
+    ]
+    assert len(body) == 4

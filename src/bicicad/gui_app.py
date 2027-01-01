@@ -109,6 +109,29 @@ def _run_smoke_checks(window) -> None:
         and item.pen().color() == QColor(FIT_MARKER_COLOR)
     ]
     assert len(markers) == 2
+
+    # Sugestões clássicas do artigo: tronco, pedivela, guidão, joelho e ombro.
+    assert "Tronco" in fit_panel.result_label.text()
+    assert "Pedivela sugerido" in fit_panel.result_label.text()
+    assert res2.recommended_bar_width_mm == 420.0
+    assert "proporcional" in res2.torso_type or res2.torso_type in {"curto", "proporcional", "longo"}
+    assert fit_panel.style_combo.findData("power") >= 0
+    fit_panel.style_combo.setCurrentIndex(fit_panel.style_combo.findData("power"))
+    res_power = fit_panel.current_result()
+    assert res_power is not None
+    assert abs(res_power.recommended_crank_mm - 180.0) < 1e-6
+    fit_panel.style_combo.setCurrentIndex(
+        fit_panel.style_combo.findData("balanced")
+    )
+    assert res_power.hip_y_mm == res2.hip_y_mm
+    from .bikefit import FIT_BODY_COLOR
+    body_lines = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsLineItem)
+        and item.pen().color() == QColor(FIT_BODY_COLOR)
+    ]
+    assert len(body_lines) == 4
     print("GUI_VALIDATION_OK")
 
 

@@ -188,3 +188,121 @@ def test_fit_aceita_limites() -> None:
     for field in FIT_FIELDS:
         for value in (field.min, field.max):
             validate_fit_input(replace(FitInput(), **{field.attr: value}))
+
+
+# --- Sugestões baseadas no artigo (Adriano Leonardi / escola clássica) ---
+
+
+def test_entreperna_medida_descalca_soma_solado() -> None:
+    """Entreperna descalça + solado = entreperna com calçado de pedal."""
+    frame = FrameParams()
+    sem_solado = compute_bike_fit(frame, FitInput(inseam_mm=840.0, shoe_stack_mm=0.0))
+    descalco = compute_bike_fit(frame, FitInput(inseam_mm=820.0, shoe_stack_mm=20.0))
+    assert descalco.effective_inseam_mm == pytest.approx(840.0)
+    assert descalco.saddle_height_mm == pytest.approx(sem_solado.saddle_height_mm)
+    assert descalco.saddle_height_mm == pytest.approx(0.883 * 840.0)
+
+
+def test_classificacao_do_tronco_pela_razao_altura_entreperna() -> None:
+    """Razão altura/entreperna: <2,0 curto; 2,0–2,2 proporcional; >2,2 longo."""
+    frame = FrameParams()
+    curto = compute_bike_fit(frame, FitInput(rider_height_mm=1700.0, inseam_mm=900.0))
+    assert curto.torso_ratio == pytest.approx(1700.0 / 900.0)
+    assert curto.torso_type == "curto"
+
+    prop = compute_bike_fit(frame, FitInput(rider_height_mm=1800.0, inseam_mm=900.0))
+    assert prop.torso_ratio == pytest.approx(2.0)
+    assert prop.torso_type == "proporcional"
+
+    prop2 = compute_bike_fit(frame, FitInput(rider_height_mm=1980.0, inseam_mm=900.0))
+    assert prop2.torso_type == "proporcional"
+
+    longo = compute_bike_fit(frame, FitInput(rider_height_mm=2000.0, inseam_mm=900.0))
+    assert longo.torso_ratio == pytest.approx(2000.0 / 900.0)
+    assert longo.torso_type == "longo"
+
+
+def test_sugestao_de_pedivela_pela_tabela_e_estilo() -> None:
+    """Tabela clássica por entreperna e ajuste de estilo (+5 força / -5 cadência)."""
+    from bicicad.bikefit import RidingStyle, suggested_crank_length
+
+    assert suggested_crank_length(730.0, RidingStyle.BALANCED) == pytest.approx(170.0)
+    assert suggested_crank_length(740.0, RidingStyle.BALANCED) == pytest.approx(175.0)
+    assert suggested_crank_length(810.0, RidingStyle.BALANCED) == pytest.approx(175.0)
+    assert suggested_crank_length(840.0, RidingStyle.BALANCED) == pytest.approx(175.0)
+    assert suggested_crank_length(860.0, RidingStyle.BALANCED) == pytest.approx(175.0)
+    assert suggested_crank_length(870.0, RidingStyle.BALANCED) == pytest.approx(180.0)
+    # Estilo: força pede 5 mm mais longo; cadência 5 mm mais curto.
+    assert suggested_crank_length(840.0, "power") == pytest.approx(180.0)
+    assert suggested_crank_length(840.0, "cadence") == pytest.approx(170.0)
+
+    res = compute_bike_fit(FrameParams(), FitInput(riding_style=RidingStyle.POWER))
+    assert res.recommended_crank_mm == pytest.approx(180.0)
+    # Entreperna com solado conta para a tabela.
+    res2 = compute_bike_fit(
+        FrameParams(), FitInput(inseam_mm=840.0, shoe_stack_mm=30.0)
+    )
+    assert res2.recommended_crank_mm == pytest.approx(180.0)
+
+
+def test_largura_sugerida_do_guidao_e_recuo_e_inclinacao() -> None:
+    """Guidão sugerido = largura dos ombros; recuo/inclinação clássicos."""
+    res = compute_bike_fit(FrameParams(), FitInput(shoulder_width_mm=400.0))
+    assert res.recommended_bar_width_mm == pytest.approx(400.0)
+    assert res.recommended_saddle_tilt_min_deg == pytest.approx(-2.0)
+    assert res.recommended_saddle_tilt_max_deg == pytest.approx(-1.0)
+    assert res.warnings == ()
+
+
+def test_estimativa_kops_e_flexao_do_joelho() -> None:
+    """Modelo 2D estima joelho x eixo do pedal e flexão no BDC."""
+    frame = FrameParams()
+    base = compute_bike_fit(frame, FitInput())
+    assert 5.0 < base.knee_over_pedal_mm < 25.0
+    assert 25.0 < base.knee_flexion_bdc_deg < 42.0
+    # Coordenadas do manequim: hip acima do selim, joelho à frente.
+    assert base.hip_y_mm == pytest.approx(base.saddle_y_mm + 80.0)
+    assert base.knee_y_mm < base.hip_y_mm
+    assert base.ankle_y_mm < base.knee_y_mm
+    assert base.knee_x_mm > base.hip_x_mm
+
+    # Avançar o selim move o joelho para frente; recuar para trás.
+    fwd = compute_bike_fit(frame, FitInput(saddle_rail_offset_mm=30.0))
+    back = compute_bike_fit(frame, FitInput(saddle_rail_offset_mm=-30.0))
+    assert fwd.knee_over_pedal_mm > base.knee_over_pedal_mm > back.knee_over_pedal_mm
+
+    # Selim mais alto (entreperna maior) estende mais o joelho no BDC.
+    high = compute_bike_fit(frame, FitInput(inseam_mm=880.0))
+    assert high.knee_flexion_bdc_deg < base.knee_flexion_bdc_deg
+
+
+def test_angulo_ombro_tronco_braco() -> None:
+    """Critério clássico de ~90° entre tronco e braço, com estimativa 2D."""
+    fit = compute_bike_fit(FrameParams(), FitInput()).shoulder_angle_deg
+    assert 70.0 <= fit <= 95.0
+    # Mesa mais longa aproxima o ângulo de 90° no padrão.
+    longa = compute_bike_fit(FrameParams(), FitInput(stem_length_mm=130.0)).shoulder_angle_deg
+    assert longa != fit
+
+
+def test_avisos_das_sugestoes_classicas() -> None:
+    # Taquino com eixo do pedal avançado em relação à bola do pé.
+    avancado = compute_bike_fit(FrameParams(), FitInput(cleat_offset_mm=10.0))
+    assert any("taquino" in w and "avançado" in w for w in avancado.warnings)
+    # Selim com ponta para cima.
+    inclinado = compute_bike_fit(FrameParams(), FitInput(saddle_tilt_deg=3.0))
+    assert any("selim" in w and "inclinação" in w for w in inclinado.warnings)
+    # Selim muito recuado/avançado em relação ao KOPS (via trilho extremo).
+    recuado = compute_bike_fit(
+        FrameParams(seat_tube_angle_deg=66.0),
+        FitInput(saddle_rail_offset_mm=-30.0),
+    )
+    assert any("joelho" in w for w in recuado.warnings)
+    # Pedivela muito diferente do sugerido.
+    curto = compute_bike_fit(FrameParams(), FitInput(crank_length_mm=150.0))
+    assert any("pedivela" in w and "sugerido" in w for w in curto.warnings)
+
+
+def test_fit_rejeita_estilo_desconhecido() -> None:
+    with pytest.raises(ValueError, match="riding_style"):
+        validate_fit_input(FitInput(riding_style="invalido"))

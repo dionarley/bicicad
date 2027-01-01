@@ -39,9 +39,24 @@ dobrável; alterar um valor manualmente volta para "Personalizado".
 
 O painel **Bike fit** calcula altura e recuo do selim (LeMond 0,883 × entreperna
 ou regra dos 109%), altura do guidão, drop e alcance a partir das medidas do
-ciclista (entreperna, pedivela, mesa, ângulo da mesa, espaçadores e avanço do
-selim), com avisos para canote curto/longo e espaçadores excessivos. Os pontos
-do selim e do guidão aparecem como marcadores azuis no canvas e no SVG.
+ciclista (entreperna com calçado ou + solado, altura total, largura dos
+ombros, pedivela/estilo, mesa, ângulo da mesa, espaçadores, avanço e
+inclinação do selim). Seguindo referências clássicas de bike fit (artigo de
+Adriano Leonardi / escola “Onde Pedalar”), também sugere:
+- tipo de tronco pela razão altura/entreperna (`< 2,0` curto, `2,0–2,2`
+  proporcional, `> 2,2` longo);
+- comprimento de pedivela pela entreperna e estilo (força +5 mm, cadência
+  −5 mm);
+- largura de guidão a partir da largura dos ombros;
+- recuo do selim por KOPS estimado (joelho em relação ao eixo do pedal com o
+  pedivela na horizontal), flexão do joelho no BDC e ângulo ombro–tronco/braço
+  (~90°);
+- inclinação recomendada do selim (−2° a −1°) e alinhamento do eixo do pedal à
+  bola do pé (aviso se avançado).
+
+O manequim 2D simplificado aparece em verde no canvas e no SVG, junto com os
+marcadores azuis de selim e guidão. As sugestões são heurísticas de orientação
+e podem ser sobrescritas manualmente.
 
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em

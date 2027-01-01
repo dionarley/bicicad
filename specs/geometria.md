@@ -153,10 +153,49 @@ Calcula a posição do selim e do guidão a partir das medidas do ciclista:
   > 40 mm.
 - **Faixas** (`FIT_FIELDS`): entreperna 650–1000 mm, pedivela 150–200 mm,
   mesa 50–150 mm, ângulo da mesa −25° a +25°, espaçadores 0–60 mm, avanço do
-  selim −30 a +30 mm.
+  selim −30 a +30 mm, solado/calçado 0–40 mm, altura total 1400–2100 mm,
+  largura dos ombros 320–560 mm, fêmur 0–600 mm (0 = automático), tronco
+  0–800 mm (0 = automático), braço 0–900 mm (0 = automático), inclinação do
+  selim −6° a +6°, eixo do pedal vs bola −20 a +20 mm.
 
-No canvas e no SVG os marcadores de bike fit (referência do selim e centro do
-guidão) são círculos azuis (`FIT_MARKER_COLOR = "#1f6feb"`).
+### Sugestões clássicas (artigo Adriano Leonardi / escola “Onde Pedalar”)
+
+Referência: https://adrianoleonardi.com.br/artigos/bike-fit-como-ajustar-bike/
+
+- **Convenção da entreperna**: o artigo mede com o calçado de pedal. O app
+  aceita `inseam_mm` com calçado e um `shoe_stack_mm` opcional (0–40 mm) para
+  quem mediu descalço; a entreperna efetiva é `inseam_mm + shoe_stack_mm` e é
+  usada em LeMond, 109% e na tabela de pedivela.
+- **Tipo de tronco**: razão `altura_total / entreperna_efetiva`; `< 2,0` →
+  curto, `2,0–2,2` → proporcional, `> 2,2` → longo.
+- **Pedivela sugerido**: tabela clássica `< 74 cm → 170 mm`, `74–86 cm →
+  175 mm`, `> 86 cm → 180 mm`; estilo “força” soma 5 mm, “cadência” subtrai
+  5 mm (`RidingStyle`). Aviso se o pedivela informado diferir mais de 5 mm.
+- **Largura do guidão sugerida**: igual à largura dos ombros (ponto de
+  partida; MTB XC costuma usar guidão reto).
+- **KOPS clássico (estimativa 2D)**: com o pedivela na horizontal (3h), o
+  joelho deve ficar de `1 a 6 cm` atrás do eixo do pedal ou até `1–2 cm` à
+  frente. O modelo usa quadril ~80 mm acima do selim, tornozelo ~80 mm acima e
+  ~80 mm atrás do eixo do pedal, fêmur `0,266 × altura` (ou informado) e
+  tíbia `0,266 × altura`. Fora de `−60 mm` (atrás) a `+20 mm` (à frente),
+  gera aviso.
+- **Flexão do joelho no BDC**: estimada pelo mesmo modelo; avisos fora de
+  20°–42°.
+- **Ângulo ombro–tronco/braço**: com tronco `0,30 × altura` e braço
+  `0,34 × altura` (ou informados), estima o ângulo entre tronco e braço;
+  referência ~90°, avisos fora de 75°–105°.
+- **Inclinação do selim**: recomendação `−2° a −1°` (ponta para baixo).
+  Avisos para ponta para cima (`> 0°`) ou muito para baixo (`< −4°`).
+- **Taquino/pedal**: eixo do pedal alinhado à bola do pé (limite anterior do
+  primeiro metatarso); aviso quando `cleat_offset_mm > 0` (eixo avançado).
+- **Limitações**: as tabelas e o manequim são heurísticas clássicas de
+  orientação, não regras clínicas; o usuário pode sobrescrever os valores.
+
+No canvas e no SVG:
+- marcadores de bike fit (referência do selim e centro do guidão) em azul
+  (`FIT_MARKER_COLOR = "#1f6feb"`);
+- manequim simplificado (quadril–joelho–tornozelo e quadril–ombro–guidão) em
+  verde (`FIT_BODY_COLOR = "#2e7d32"`).
 
 ## Saída SVG
 

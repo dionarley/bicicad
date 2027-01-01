@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .bikefit import FIT_MARKER_COLOR, FitResult
+from .bikefit import FIT_BODY_COLOR, FIT_MARKER_COLOR, FitResult
 from .geometry import (
     AXLE_LINE_COLOR,
     AXLE_LINE_DASHARRAY,
@@ -80,6 +80,10 @@ def export_frame_svg(
             [
                 Point(fit.saddle_x_mm, fit.saddle_y_mm),
                 Point(fit.bar_x_mm, fit.bar_y_mm),
+                Point(fit.hip_x_mm, fit.hip_y_mm),
+                Point(fit.knee_x_mm, fit.knee_y_mm),
+                Point(fit.ankle_x_mm, fit.ankle_y_mm),
+                Point(fit.shoulder_x_mm, fit.shoulder_y_mm),
             ]
         )
 
@@ -145,6 +149,33 @@ def export_frame_svg(
         f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="{params.wheel_radius_mm * scale:.2f}" '
         f'fill="none" stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}"/>'
     )
+
+    # Manequim simplificado do ciclista (quadril–joelho–tornozelo e
+    # quadril–ombro–guidão)
+    if fit is not None:
+        paths = (
+            (
+                (fit.hip_x_mm, fit.hip_y_mm),
+                (fit.knee_x_mm, fit.knee_y_mm),
+                (fit.ankle_x_mm, fit.ankle_y_mm),
+            ),
+            (
+                (fit.hip_x_mm, fit.hip_y_mm),
+                (fit.shoulder_x_mm, fit.shoulder_y_mm),
+                (fit.bar_x_mm, fit.bar_y_mm),
+            ),
+        )
+        for body_path in paths:
+            for (x1m, y1m), (x2m, y2m) in zip(body_path, body_path[1:]):
+                x1, y1 = t(Point(x1m, y1m))
+                x2, y2 = t(Point(x2m, y2m))
+                lines.append(
+                    f'  <line x1="{x1:.2f}" y1="{y1:.2f}" '
+                    f'x2="{x2:.2f}" y2="{y2:.2f}" '
+                    f'stroke="{FIT_BODY_COLOR}" '
+                    f'stroke-width="{cfg.stroke_width * 0.8:.2f}" '
+                    f'stroke-linecap="round" />'
+                )
 
     # Marcadores de bike fit: referência do selim e centro do guidão
     if fit is not None:

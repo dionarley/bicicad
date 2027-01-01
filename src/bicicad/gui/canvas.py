@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QGraphicsView,
 )
 
-from ..bikefit import FIT_MARKER_COLOR, FitResult
+from ..bikefit import FIT_BODY_COLOR, FIT_MARKER_COLOR, FitResult
 from ..geometry import (
     AXLE_LINE_COLOR,
     FrameGeometry,
@@ -44,6 +44,10 @@ class FrameCanvas(QGraphicsView):
 
         self._fit_pen = QPen(QColor(FIT_MARKER_COLOR), 2)
         self._fit_brush = QColor(FIT_MARKER_COLOR)
+
+        self._body_pen = QPen(QColor(FIT_BODY_COLOR), 1.6)
+        self._body_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        self._body_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
 
         self._wheel_radius_mm: float = 336.0
         self._geom: FrameGeometry | None = None
@@ -134,6 +138,28 @@ class FrameCanvas(QGraphicsView):
             dot.setPen(self._dot_pen)
             dot.setBrush(self._dot_brush)
             self._scene.addItem(dot)
+
+        # Manequim simplificado do ciclista: quadril–joelho–tornozelo e
+        # quadril–ombro–guidão.
+        if self._fit is not None:
+            fit = self._fit
+            chain = [
+                (fit.hip_x_mm, fit.hip_y_mm),
+                (fit.knee_x_mm, fit.knee_y_mm),
+                (fit.ankle_x_mm, fit.ankle_y_mm),
+            ]
+            upper = [
+                (fit.hip_x_mm, fit.hip_y_mm),
+                (fit.shoulder_x_mm, fit.shoulder_y_mm),
+                (fit.bar_x_mm, fit.bar_y_mm),
+            ]
+            for path in (chain, upper):
+                for (x1, y1), (x2, y2) in zip(path, path[1:]):
+                    seg = QGraphicsLineItem(x1, -y1, x2, -y2)
+                    seg.setPen(self._body_pen)
+                    self._scene.addItem(seg)
+                for x_mm, y_mm in path:
+                    pts.append(Point(x_mm, -y_mm))
 
         # Marcadores de bike fit: referência do selim e centro do guidão
         if self._fit is not None:

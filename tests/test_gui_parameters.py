@@ -268,3 +268,62 @@ def test_combo_de_categorias_aplica_modelos_de_quadro(app) -> None:
     assert panel.get_parameters() == before
     assert panel.category_combo.currentIndex() == -1
     assert panel.error_label.text() != ""
+
+
+def test_bikefit_painel_mostra_sugestoes_classicas_e_estilo(app) -> None:
+    from bicicad.bikefit import FIT_BODY_COLOR, FitInput, compute_bike_fit
+    from bicicad.gui.bikefit_panel import BikeFitPanel
+
+    panel = BikeFitPanel()
+    assert panel.style_combo.currentData() == "balanced"
+    assert panel.style_combo.findData("power") >= 0
+    assert panel.style_combo.findData("cadence") >= 0
+
+    res = panel.current_result()
+    assert res is not None
+    text = panel.result_label.text()
+    assert "Tronco" in text and "proporcional" in text
+    assert "Pedivela sugerido" in text and "175" in text
+    assert "Guidão sugerido" in text and "420" in text
+    assert "joelho" in text.lower()
+    assert "ombro" in text.lower()
+
+    # Estilo força aumenta a sugestão de pedivela e recalcula o resultado.
+    panel.style_combo.setCurrentIndex(panel.style_combo.findData("power"))
+    assert panel.get_fit_input().riding_style == "power"
+    res_power = panel.current_result()
+    assert res_power is not None
+    assert res_power.recommended_crank_mm == pytest.approx(180.0)
+    assert "180" in panel.result_label.text()
+
+    # Novo campo (altura total) chega ao FitInput e ao resultado.
+    panel.spins["rider_height_mm"].setValue(2000.0)
+    assert panel.get_fit_input().rider_height_mm == pytest.approx(2000.0)
+    assert panel.current_result().torso_type == "longo"
+
+    # Manequim do ciclista desenhado no canvas com cor própria.
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QGraphicsLineItem
+
+    canvas = FrameCanvas()
+    canvas.resize(900, 700)
+    params = FrameParams()
+    geom = calculate_geometry(params)
+    fit = compute_bike_fit(params, FitInput())
+    canvas.set_geometry(geom)
+    canvas.set_fit(fit)
+    body_lines = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsLineItem)
+        and item.pen().color() == QColor(FIT_BODY_COLOR)
+    ]
+    assert len(body_lines) == 4
+    rect = canvas.sceneRect()
+    for x_mm, y_mm in (
+        (fit.hip_x_mm, fit.hip_y_mm),
+        (fit.knee_x_mm, fit.knee_y_mm),
+        (fit.ankle_x_mm, fit.ankle_y_mm),
+        (fit.shoulder_x_mm, fit.shoulder_y_mm),
+    ):
+        assert rect.contains(x_mm, -y_mm)
