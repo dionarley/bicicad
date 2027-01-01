@@ -30,7 +30,7 @@ def _cli() -> None:
         fork_length_mm=390.0,
         fork_offset_mm=50.0,
         bb_drop_mm=70.0,
-        wheel_radius_mm=335.0,
+        wheel_radius_mm=336.0,
     )
 
     geom = calculate_geometry(params)

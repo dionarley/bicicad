@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -12,7 +13,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..geometry import PARAM_FIELDS, FrameParams, validate_params
+from ..geometry import (
+    PARAM_FIELDS,
+    WHEEL_PRESETS,
+    FrameParams,
+    validate_params,
+)
 
 
 class ParametersPanel(QWidget):
@@ -20,7 +26,8 @@ class ParametersPanel(QWidget):
 
     As faixas vêm de ``PARAM_FIELDS`` e cada alteração é validada por
     ``validate_params``: se a combinação gerar uma geometria irreal, o valor
-    é revertido ao último estado válido e um aviso é exibido.
+    é revertido ao último estado válido e um aviso é exibido. O seletor de
+    roda usa presets ISO/ETRTO (diâmetro do aro + largura do pneu).
     """
 
     parameters_changed = Signal(object)
@@ -36,6 +43,20 @@ class ParametersPanel(QWidget):
         group = QGroupBox("Geometria do Quadro (mm / graus)")
         form = QFormLayout(group)
 
+        self.wheel_combo = QComboBox()
+        self.wheel_combo.setPlaceholderText("Personalizado")
+        self.wheel_combo.setToolTip(
+            "Tamanho de pneu ISO/ETRTO (aro x largura). "
+            "Raio = diâmetro de assento do aro / 2 + largura do pneu."
+        )
+        for preset in WHEEL_PRESETS:
+            self.wheel_combo.addItem(
+                preset.label,
+                preset.radius_mm,
+            )
+        self.wheel_combo.currentIndexChanged.connect(self._on_wheel_preset_changed)
+        form.addRow("Roda (ISO/ETRTO)", self.wheel_combo)
+
         self.spins: dict[str, QDoubleSpinBox] = {}
 
         for field in PARAM_FIELDS:
@@ -44,6 +65,8 @@ class ParametersPanel(QWidget):
             spin.setSingleStep(field.step)
             spin.setDecimals(1)
             spin.setValue(field.default)
+            spin.setToolTip(field.help)
+            spin.setKeyboardTracking(False)
             spin.valueChanged.connect(self._emit_changed)
             self.spins[field.attr] = spin
             form.addRow(field.label, spin)
@@ -58,6 +81,26 @@ class ParametersPanel(QWidget):
         layout.addWidget(self.error_label)
 
         layout.addStretch()
+
+        self._sync_wheel_combo(self._last_valid.wheel_radius_mm)
+
+    def _sync_wheel_combo(self, radius_mm: float) -> None:
+        index = -1
+        for i, preset in enumerate(WHEEL_PRESETS):
+            if abs(preset.radius_mm - radius_mm) < 0.05:
+                index = i
+                break
+        self._updating = True
+        try:
+            self.wheel_combo.setCurrentIndex(index)
+        finally:
+            self._updating = False
+
+    def _on_wheel_preset_changed(self, index: int) -> None:
+        if self._updating or index < 0:
+            return
+        radius = float(self.wheel_combo.itemData(index))
+        self.spins["wheel_radius_mm"].setValue(radius)
 
     def _emit_changed(self) -> None:
         if self._updating:
@@ -75,6 +118,7 @@ class ParametersPanel(QWidget):
         self._last_valid = params
         self.error_label.setText("")
         self.error_label.setVisible(False)
+        self._sync_wheel_combo(params.wheel_radius_mm)
         self.parameters_changed.emit(params)
 
     def _restore_last_valid(self) -> None:
@@ -86,6 +130,7 @@ class ParametersPanel(QWidget):
                     spin.setValue(value)
         finally:
             self._updating = False
+        self._sync_wheel_combo(self._last_valid.wheel_radius_mm)
 
     def get_parameters(self) -> FrameParams:
         return FrameParams(**{name: spin.value() for name, spin in self.spins.items()})

@@ -9,7 +9,7 @@ import sys
 
 def _run_smoke_checks(window) -> None:
     """Exercita as faixas e a rejeição de geometria inválida sem display."""
-    from .geometry import PARAM_FIELDS, validate_params
+    from .geometry import PARAM_FIELDS, WHEEL_PRESETS, validate_params
 
     panel = window._params_panel
 
@@ -19,10 +19,21 @@ def _run_smoke_checks(window) -> None:
         assert spin.maximum() == field.max, f"max de {field.attr}"
         assert spin.value() == field.default, f"default de {field.attr}"
 
-    # Combinação irreal (trail ~13 mm): wheel e offset devem ser revertidos.
+    assert panel.wheel_combo.count() == len(WHEEL_PRESETS)
+    assert panel.wheel_combo.currentText() == "700C x 25"
+    assert panel.spins["wheel_radius_mm"].value() == 336.0
+
+    # Preset de roda válido atualiza o raio.
+    panel.wheel_combo.setCurrentIndex(panel.wheel_combo.findText("29 x 2.25"))
+    assert panel.spins["wheel_radius_mm"].value() == 368.0
+    validate_params(panel.get_parameters())
+    panel.wheel_combo.setCurrentIndex(panel.wheel_combo.findText("700C x 25"))
+    assert panel.spins["wheel_radius_mm"].value() == 336.0
+
+    # Combinação irreal (trail ~29 mm): wheel deve ser revertido.
     panel.spins["head_tube_angle_deg"].setValue(75.0)
     panel.spins["wheel_radius_mm"].setValue(300.0)
-    assert panel.spins["wheel_radius_mm"].value() == 335.0
+    assert panel.spins["wheel_radius_mm"].value() == 336.0
     panel.spins["fork_offset_mm"].setValue(65.0)
     assert panel.spins["fork_offset_mm"].value() == 50.0
     assert "trail" in panel.error_label.text()
@@ -30,6 +41,18 @@ def _run_smoke_checks(window) -> None:
 
     panel.spins["head_tube_angle_deg"].setValue(72.5)
     assert panel.error_label.text() == ""
+    assert panel.get_parameters().wheel_radius_mm == 336.0
+
+    # O canvas precisa enquadrar o quadro inteiro incluindo as rodas.
+    canvas = window._canvas
+    rect = canvas.sceneRect()
+    radius = panel.spins["wheel_radius_mm"].value()
+    geom = window._geom
+    for axle in (geom.rear_axle, geom.front_axle):
+        assert rect.left() <= axle.x - radius
+        assert rect.right() >= axle.x + radius
+        assert rect.top() <= -(axle.y + radius)
+        assert rect.bottom() >= -(axle.y - radius)
     print("GUI_VALIDATION_OK")
 
 

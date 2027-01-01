@@ -16,11 +16,11 @@ REACH_MM = 380.0
 
 # Limites de plausibilidade da geometria resultante.
 TRAIL_MIN_MM = 35.0
-TRAIL_MAX_MM = 140.0
+TRAIL_MAX_MM = 155.0
 TOP_TUBE_ANGLE_MIN_DEG = -5.0
 TOP_TUBE_ANGLE_MAX_DEG = 25.0
-BB_HEIGHT_MIN_MM = 190.0
-BB_HEIGHT_MAX_MM = 350.0
+BB_HEIGHT_MIN_MM = 220.0
+BB_HEIGHT_MAX_MM = 340.0
 
 _EPS = 1e-9
 
@@ -35,27 +35,147 @@ class ParamField:
     min: float
     max: float
     step: float
+    help: str = ""
+
+
+@dataclass(frozen=True)
+class WheelPreset:
+    """Tamanho de roda normalizado ISO/ETRTO.
+
+    ``bsd_mm`` é o diâmetro de assento do aro (bead seat diameter) e
+    ``tire_width_mm`` a largura do pneu, que em boa aproximação é também a
+    altura da seção acima do aro. Logo o raio externo é ``bsd/2 + largura``.
+    """
+
+    label: str
+    bsd_mm: float
+    tire_width_mm: float
+
+    @property
+    def radius_mm(self) -> float:
+        return self.bsd_mm / 2.0 + self.tire_width_mm
+
+
+# Diâmetros de assento ISO/ETRTO (Sheldon Brown, "Tire Sizing"):
+# 700C/29" = 622, 650B/27,5" = 584, 26" = 559, 24" = 507, 20" = 406 mm.
+WHEEL_PRESETS: tuple[WheelPreset, ...] = (
+    WheelPreset("700C x 25", 622.0, 25.0),
+    WheelPreset("700C x 23", 622.0, 23.0),
+    WheelPreset("700C x 28", 622.0, 28.0),
+    WheelPreset("700C x 32", 622.0, 32.0),
+    WheelPreset("700C x 35", 622.0, 35.0),
+    WheelPreset("700C x 40", 622.0, 40.0),
+    WheelPreset("700C x 50", 622.0, 50.0),
+    WheelPreset("29 x 2.25", 622.0, 57.0),
+    WheelPreset("29 x 2.4", 622.0, 61.0),
+    WheelPreset("650B x 47", 584.0, 47.0),
+    WheelPreset("27.5 x 2.4", 584.0, 61.0),
+    WheelPreset("26 x 2.1", 559.0, 53.0),
+    WheelPreset("24 x 1.95", 507.0, 49.5),
+    WheelPreset("20 x 1.75", 406.0, 44.5),
+    WheelPreset("20 x 2.0", 406.0, 50.8),
+)
 
 
 # Fonte única de verdade para os limites usados pela validação e pela GUI.
+# Faixas baseadas em geometrias publicadas:
+# - Wikipedia "Bicycle and motorcycle geometry": direção 62–70° em MTB,
+#   71,25–74° em estrada, 72,5–74° em pista; offset de garfo 40–50 mm em
+#   estrada e ~76 mm em roadsters.
+# - Wikipedia "Bicycle frame": roadsters com selim/direção ~66–67°; pista com
+#   queda de BB 50–60 mm; estrada com selim mais íngreme que turismo.
+# - Sheldon Brown (ISO/ETRTO): raios externos de 20 pol (~248 mm) a 29 x 2.4
+#   (~372 mm) e 700C x 50 (~361 mm).
 PARAM_FIELDS: tuple[ParamField, ...] = (
     ParamField(
-        "seat_tube_angle_deg", "Ângulo canote de selim (°)", 73.0, 67.0, 79.0, 0.5
+        "seat_tube_angle_deg",
+        "Ângulo tubo selim (°)",
+        73.0,
+        66.0,
+        79.0,
+        0.5,
+        "Medido da horizontal no BB; o topo recua em direção à roda traseira. "
+        "Estrada/pista ~73–75°, MTB ~74–76°, urbano/roadster ~66–72°.",
     ),
-    ParamField("head_tube_angle_deg", "Ângulo direção (°)", 72.5, 62.0, 75.0, 0.5),
     ParamField(
-        "seat_tube_length_mm", "Comprimento canote (mm)", 520.0, 400.0, 620.0, 5.0
+        "head_tube_angle_deg",
+        "Ângulo direção (°)",
+        72.5,
+        62.0,
+        75.0,
+        0.5,
+        "Medido da horizontal; 90° seria vertical. Estrada ~71–74°, "
+        "MTB moderno ~62–66°.",
     ),
     ParamField(
-        "head_tube_length_mm", "Comprimento direção (mm)", 120.0, 90.0, 220.0, 5.0
+        "seat_tube_length_mm",
+        "Comprimento tubo selim (mm)",
+        520.0,
+        400.0,
+        620.0,
+        5.0,
+        "Centro do BB até o topo do tubo do selim, ao longo do eixo do tubo.",
     ),
     ParamField(
-        "chainstay_length_mm", "Escória / chainstay (mm)", 410.0, 380.0, 470.0, 5.0
+        "head_tube_length_mm",
+        "Comprimento direção (mm)",
+        120.0,
+        90.0,
+        220.0,
+        5.0,
+        "Topo à base do tubo de direção.",
     ),
-    ParamField("fork_length_mm", "Comprimento garfo (mm)", 390.0, 340.0, 560.0, 5.0),
-    ParamField("fork_offset_mm", "Offset garfo (mm)", 50.0, 30.0, 65.0, 5.0),
-    ParamField("bb_drop_mm", "Queda BB (mm)", 70.0, 20.0, 85.0, 5.0),
-    ParamField("wheel_radius_mm", "Raio roda (mm)", 335.0, 300.0, 380.0, 5.0),
+    ParamField(
+        "chainstay_length_mm",
+        "Escora / chainstay (mm)",
+        410.0,
+        320.0,
+        480.0,
+        5.0,
+        "Distância horizontal do BB ao eixo traseiro. Estrada ~405–420 mm, "
+        "pista ~390 mm, MTB/gravel ~430–440 mm, BMX 20 pol ~340–370 mm.",
+    ),
+    ParamField(
+        "fork_length_mm",
+        "Comprimento garfo (mm)",
+        390.0,
+        320.0,
+        560.0,
+        5.0,
+        "Da coroa ao eixo dianteiro, paralelo ao eixo de direção. "
+        "Estrada ~370–380 mm, MTB com suspensão ~480–560 mm.",
+    ),
+    ParamField(
+        "fork_offset_mm",
+        "Offset garfo (mm)",
+        50.0,
+        30.0,
+        80.0,
+        5.0,
+        "Avanço perpendicular do eixo dianteiro em relação ao eixo de "
+        "direção (rake). Estrada 40–50 mm; roadster ~76 mm.",
+    ),
+    ParamField(
+        "bb_drop_mm",
+        "Queda BB (mm)",
+        70.0,
+        -40.0,
+        85.0,
+        5.0,
+        "Quanto o BB fica abaixo da linha dos eixos. Estrada ~65–75 mm, "
+        "pista ~50–60 mm, MTB ~30–60 mm; negativo em BMX/rodas 20 pol "
+        "(BB acima dos eixos).",
+    ),
+    ParamField(
+        "wheel_radius_mm",
+        "Raio roda (mm)",
+        336.0,
+        240.0,
+        385.0,
+        1.0,
+        "Raio externo do pneu montado: diâmetro do aro ISO/ETRTO / 2 + "
+        "largura do pneu. Use a lista de presets ao lado.",
+    ),
 )
 
 PARAM_SPECS: dict[str, ParamField] = {f.attr: f for f in PARAM_FIELDS}
@@ -73,7 +193,7 @@ class FrameParams:
     fork_length_mm: float = 390.0
     fork_offset_mm: float = 50.0
     bb_drop_mm: float = 70.0
-    wheel_radius_mm: float = 335.0
+    wheel_radius_mm: float = 336.0
 
 
 @dataclass

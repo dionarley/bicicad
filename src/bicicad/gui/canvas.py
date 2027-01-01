@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QPen, QColor, QPainter
-from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsLineItem, QGraphicsEllipseItem
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import (
+    QGraphicsEllipseItem,
+    QGraphicsLineItem,
+    QGraphicsScene,
+    QGraphicsView,
+)
 
-from ..geometry import FrameGeometry, calculate_geometry, segments
-from ..svg_export import SvgConfig
+from ..geometry import FrameGeometry, Point, segments
 
 
 class FrameCanvas(QGraphicsView):
-    """Desenha o quadro de bicicleta em 2D."""
+    """Desenha o quadro de bicicleta em 2D, com as duas rodas enquadradas."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -28,11 +32,7 @@ class FrameCanvas(QGraphicsView):
         self._dot_pen = QPen(QColor("#1a1a2e"), 1)
         self._dot_brush = QColor("#1a1a2e")
 
-        self._wheel_radius_mm: float = 335.0
-        self._scale: float = 1.0
-        self._offset_x: float = 0.0
-        self._offset_y: float = 0.0
-
+        self._wheel_radius_mm: float = 336.0
         self._geom: FrameGeometry | None = None
 
     def set_geometry(self, geom: FrameGeometry) -> None:
@@ -41,35 +41,58 @@ class FrameCanvas(QGraphicsView):
         self._wheel_radius_mm = geom.params.wheel_radius_mm
         self._redraw()
 
+    def resizeEvent(self, event) -> None:  # noqa: N802 (API Qt)
+        super().resizeEvent(event)
+        self._fit_scene()
+
+    def showEvent(self, event) -> None:  # noqa: N802 (API Qt)
+        super().showEvent(event)
+        self._fit_scene()
+
+    def _fit_scene(self) -> None:
+        if self._geom is None:
+            return
+        rect = self._scene.sceneRect()
+        if not rect.isEmpty():
+            self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
+
     def _redraw(self) -> None:
         if self._geom is None:
             return
 
         self._scene.clear()
 
-        segs = segments(self._geom)
-        pts: list[tuple[float, float]] = []
+        geom = self._geom
+        segs = segments(geom)
+        # Pontos já em coordenadas de cena (Y para baixo: cena_y = -y_mm).
+        pts: list[Point] = []
 
-        # Desenha tubos
+        # Tubos
         for _name, (p1, p2) in segs.items():
-            item = QGraphicsLineItem(p1.x, -p1.y, p2.x, -p2.y)  # inverte Y para tela
+            item = QGraphicsLineItem(p1.x, -p1.y, p2.x, -p2.y)
             item.setPen(self._pen)
             self._scene.addItem(item)
-            pts.extend([(p1.x, p1.y), (p2.x, p2.y)])
+            pts.extend([Point(p1.x, -p1.y), Point(p2.x, -p2.y)])
 
-        # Rodas
-        geom = self._geom
+        # Rodas (círculos centrados nos eixos)
+        radius = self._wheel_radius_mm
         for axle in (geom.rear_axle, geom.front_axle):
+            cy = -axle.y
             circle = QGraphicsEllipseItem(
-                axle.x - self._wheel_radius_mm,
-                -(axle.y + self._wheel_radius_mm),
-                2 * self._wheel_radius_mm,
-                2 * self._wheel_radius_mm,
+                axle.x - radius,
+                cy - radius,
+                2 * radius,
+                2 * radius,
             )
             circle.setPen(self._pen)
             circle.setBrush(Qt.BrushStyle.NoBrush)
             self._scene.addItem(circle)
-            pts.append((axle.x, axle.y))
+            pts.extend(
+                [
+                    Point(axle.x - radius, cy - radius),
+                    Point(axle.x + radius, cy + radius),
+                ]
+            )
 
         # Pontos principais
         for p in (geom.bb, geom.rear_axle, geom.front_axle):
@@ -78,21 +101,17 @@ class FrameCanvas(QGraphicsView):
             dot.setPen(self._dot_pen)
             dot.setBrush(self._dot_brush)
             self._scene.addItem(dot)
-            pts.append((p.x, p.y))
 
-        # Ajusta viewport para caber tudo com margem
+        # Enquadra tubos + rodas com margem; refeito a cada resize.
         if pts:
-            xs = [p[0] for p in pts]
-            ys = [p[1] for p in pts]
-            min_x, max_x = min(xs), max(xs)
-            min_y, max_y = min(ys), max(ys)
-
+            xs = [p.x for p in pts]
+            ys = [p.y for p in pts]
             margin = 40
             rect = QRectF(
-                min_x - margin,
-                min_y - margin,
-                (max_x - min_x) + 2 * margin,
-                (max_y - min_y) + 2 * margin,
+                min(xs) - margin,
+                min(ys) - margin,
+                (max(xs) - min(xs)) + 2 * margin,
+                (max(ys) - min(ys)) + 2 * margin,
             )
             self._scene.setSceneRect(rect)
-            self.fitInView(rect, Qt.AspectRatioMode.KeepAspectRatio)
+            self._fit_scene()

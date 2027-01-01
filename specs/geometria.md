@@ -11,6 +11,30 @@ O eixo das rodas fica **acima** do BB, na altura `Y = bb_drop` (o BB fica
 `bb_drop` abaixo da linha dos eixos). O solo fica em
 `Y = bb_drop - wheel_radius`.
 
+## Fontes públicas usadas
+
+- **Wikipedia, "Bicycle and motorcycle geometry"**: o ângulo de direção é
+  medido da horizontal (90° = vertical); exemplos publicados: estrada
+  71,25–74°, pista 72,5–74°, MTB moderno ~62–70° (podendo chegar a 62°).
+  Offset de garfo: 40–50 mm em estrada; `trail = (R·cos(Ah) − offset)/sin(Ah)`.
+- **Wikipedia, "Bicycle frame"**: roadsters com selim/direção ~66–67°;
+  quadros de pista com queda de BB típica de 50–60 mm e selim mais íngreme;
+  definições de stack, reach, bottom bracket drop e front center. O tubo do
+  selim sobe do BB para trás e o tubo superior inclina para baixo em direção
+  ao selim nos quadros compactos.
+- **Sheldon Brown, "Tire Sizing" (ISO/ETRTO)**: diâmetro de assento do aro
+  (bead seat diameter) — 700C/29" = 622 mm, 650B = 584 mm, 26" = 559 mm,
+  24" = 507 mm, 20" = 406 mm. O raio externo do pneu montado é aproximado por
+  `BSD/2 + largura do pneu` (a altura da seção é próxima da largura).
+
+### Convenção do ângulo do tubo do selim
+
+O ângulo é medido **da horizontal** no centro do BB, como no mercado:
+73° significa que o tubo sobe recuando para trás (para a roda traseira,
+lado −X no nosso sistema). Quanto **maior** o ângulo, mais **vertical**
+(menos recuo); quanto menor, mais "slack". O topo do tubo fica em
+`x = −L·cos(α)`, `y = +L·sin(α)`, portanto sempre atrás do BB.
+
 ## Parâmetros de entrada e faixas realistas
 
 As faixas ficam em `PARAM_FIELDS` (`src/bicicad/geometry.py`) e são a fonte
@@ -19,24 +43,51 @@ combinações que geram geometria irreal são rejeitados (`ValueError`).
 
 | Parâmetro | Símbolo | Unidade | Padrão | Faixa | Descrição |
 |-----------|---------|---------|--------|-------|-----------|
-| Ângulo do canote de selim | `seat_tube_angle_deg` | graus | 73.0 | 67.0–79.0 | Ângulo do tubo do selim em relação à horizontal |
-| Ângulo da direção | `head_tube_angle_deg` | graus | 72.5 | 62.0–75.0 | Ângulo do tubo de direção em relação à horizontal |
-| Comprimento do tubo do selim | `seat_tube_length_mm` | mm | 520 | 400–620 | Centro do BB até topo do canote |
+| Ângulo do tubo do selim | `seat_tube_angle_deg` | graus | 73.0 | 66.0–79.0 | Da horizontal; topo recua para trás |
+| Ângulo da direção | `head_tube_angle_deg` | graus | 72.5 | 62.0–75.0 | Da horizontal; 90° = vertical |
+| Comprimento do tubo do selim | `seat_tube_length_mm` | mm | 520 | 400–620 | BB até topo do tubo do selim |
 | Comprimento do tubo de direção | `head_tube_length_mm` | mm | 120 | 90–220 | |
-| Comprimento da escória (chainstay) | `chainstay_length_mm` | mm | 410 | 380–470 | Distância horizontal BB → eixo traseiro |
-| Comprimento do garfo | `fork_length_mm` | mm | 390 | 340–560 | Coroa do garfo até eixo dianteiro, ao longo do eixo de direção |
-| Offset do garfo | `fork_offset_mm` | mm | 50 | 30–65 | Avanço perpendicular do eixo dianteiro em relação ao eixo de direção |
-| Queda do BB | `bb_drop_mm` | mm | 70 | 20–85 | Quão abaixo do eixo das rodas fica o BB |
-| Raio da roda | `wheel_radius_mm` | mm | 335 | 300–380 | (700c aprox.) |
+| Escora / chainstay | `chainstay_length_mm` | mm | 410 | 320–480 | Horizontal BB → eixo traseiro |
+| Comprimento do garfo | `fork_length_mm` | mm | 390 | 320–560 | Coroa → eixo dianteiro, ao longo da direção |
+| Offset do garfo | `fork_offset_mm` | mm | 50 | 30–80 | Avanço perpendicular do eixo (rake) |
+| Queda do BB | `bb_drop_mm` | mm | 70 | −40–85 | Quanto o BB fica abaixo da linha dos eixos; negativo = acima (BMX/20") |
+| Raio da roda | `wheel_radius_mm` | mm | 336 | 240–385 | Raio externo do pneu montado |
+
+## Tamanhos de roda (presets ISO/ETRTO)
+
+`WHEEL_PRESETS` combina o aro (BSD) com a largura do pneu; a GUI oferece um
+seletor com esses presets. `raio = BSD/2 + largura`.
+
+| Preset | BSD (mm) | Pneu (mm) | Raio (mm) |
+|--------|----------|-----------|-----------|
+| 700C x 23 | 622 | 23 | 334.0 |
+| 700C x 25 (padrão) | 622 | 25 | 336.0 |
+| 700C x 28 | 622 | 28 | 339.0 |
+| 700C x 32 | 622 | 32 | 343.0 |
+| 700C x 35 | 622 | 35 | 346.0 |
+| 700C x 40 | 622 | 40 | 351.0 |
+| 700C x 50 | 622 | 50 | 361.0 |
+| 29 x 2.25 | 622 | 57 | 368.0 |
+| 29 x 2.4 | 622 | 61 | 372.0 |
+| 650B x 47 | 584 | 47 | 339.0 |
+| 27.5 x 2.4 | 584 | 61 | 353.0 |
+| 26 x 2.1 | 559 | 53 | 332.5 |
+| 24 x 1.95 | 507 | 49.5 | 303.0 |
+| 20 x 1.75 | 406 | 44.5 | 247.5 |
+| 20 x 2.0 | 406 | 50.8 | 253.8 |
 
 ## Invariantes geométricas validadas
 
-- **Trail** entre 35 e 140 mm:
+- **Trail** entre 35 e 155 mm:
   `trail = (wheel_radius * cos(head_angle) - fork_offset) / sin(head_angle)`
-- **Ângulo do tubo superior** entre -5° e 25°.
-- **Altura do BB** (`wheel_radius - bb_drop`) entre 190 e 350 mm.
+- **Ângulo do tubo superior** (topo do selim → topo da direção) entre −5° e 25°.
+- **Altura do BB** (`wheel_radius - bb_drop`) entre 220 e 340 mm.
+  Em rodas 20" o BB pode ficar acima da linha dos eixos (`bb_drop < 0`),
+  como em BMX e dobráveis.
 - **Eixos nivelados**: o stack é derivado para que o eixo dianteiro fique
   exatamente em `Y = bb_drop`, igual ao eixo traseiro.
+- O canvas e o SVG enquadram o quadro **e as duas rodas** (o canvas refaz o
+  enquadramento a cada redimensionamento).
 
 ## Nós calculados (side view)
 
@@ -80,15 +131,22 @@ chainstay_length = 410 mm
 fork_length = 390 mm
 fork_offset = 50 mm
 bb_drop = 70 mm
-wheel_radius = 335 mm
+wheel_radius = 336 mm   # 700C x 25 (aro 622 + pneu 25 mm)
 ```
 
-## Presets realistas usados nos testes
+## Geometrias reais usadas nos testes
 
-- **Estrada**: padrão acima.
-- **MTB**: `seat 76° / head 66° / canote 420 / direção 110 / chainstay 435 /
-  garfo 510 / offset 44 / drop 50 / roda 370`.
-- **Gravel**: `seat 73.5° / head 71° / canote 540 / direção 150 /
-  chainstay 430 / garfo 400 / offset 50 / drop 72 / roda 345`.
-- **Pista**: `seat 74.5° / head 73.5° / canote 540 / direção 120 /
-  chainstay 390 / garfo 370 / offset 45 / drop 60 / roda 335`.
+- **Estrada (padrão)**: `seat 73° / head 72,5° / selim 520 / direção 120 /
+  chainstay 410 / garfo 390 / offset 50 / drop 70 / roda 336 (700C x 25)`.
+- **Estrada endurance**: `seat 73,5° / head 72° / selim 560 / direção 180 /
+  chainstay 420 / garfo 380 / offset 50 / drop 75 / roda 339 (700C x 28)`.
+- **MTB 29" moderno**: `seat 76° / head 64° / selim 420 / direção 110 /
+  chainstay 435 / garfo 550 / offset 44 / drop 40 / roda 372 (29 x 2,4)`.
+- **Gravel 700 x 40**: `seat 73,5° / head 71° / selim 540 / direção 150 /
+  chainstay 430 / garfo 400 / offset 50 / drop 78 / roda 351`.
+- **Pista**: `seat 74,5° / head 73,5° / selim 540 / direção 120 /
+  chainstay 390 / garfo 370 / offset 45 / drop 55 / roda 334 (700C x 23)`.
+- **BMX 20 x 2.0**: `seat 73° / head 74° / selim 400 / direção 110 /
+  chainstay 340 / garfo 330 / offset 32 / drop −36 / roda 253,8`.
+- **Dobrável/urbana 20 x 1,75**: `seat 73° / head 70° / selim 420 /
+  direção 130 / chainstay 400 / garfo 330 / offset 40 / drop −20 / roda 247,5`.

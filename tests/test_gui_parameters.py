@@ -18,7 +18,10 @@ from bicicad.geometry import (  # noqa: E402
     FrameParams,
     validate_params,
 )
+from bicicad.gui.canvas import FrameCanvas  # noqa: E402
 from bicicad.gui.parameters import ParametersPanel  # noqa: E402
+from bicicad.geometry import calculate_geometry  # noqa: E402
+from bicicad.geometry import WHEEL_PRESETS  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +48,7 @@ def test_combinacao_irreal_e_rejeitada_e_revertida(app) -> None:
     panel.spins["fork_offset_mm"].setValue(65.0)  # inválido com defaults
 
     # Valores rejeitados voltam ao último válido; o ângulo válido permanece.
-    assert panel.spins["wheel_radius_mm"].value() == pytest.approx(335.0)
+    assert panel.spins["wheel_radius_mm"].value() == pytest.approx(336.0)
     assert panel.spins["fork_offset_mm"].value() == pytest.approx(50.0)
     params = panel.get_parameters()
     assert params == FrameParams(head_tube_angle_deg=75.0)
@@ -59,3 +62,61 @@ def test_combinacao_irreal_e_rejeitada_e_revertida(app) -> None:
     assert panel.error_label.text() == ""
     assert panel.get_parameters() == FrameParams()
     assert len(emitted) == 2
+
+
+def test_preset_de_roda_atualiza_o_raio(app) -> None:
+    panel = ParametersPanel()
+    assert panel.wheel_combo.currentText() == "700C x 25"
+    index = panel.wheel_combo.findText("29 x 2.25")
+    assert index >= 0
+    panel.wheel_combo.setCurrentIndex(index)
+    assert panel.spins["wheel_radius_mm"].value() == pytest.approx(368.0)
+    assert panel.get_parameters().wheel_radius_mm == pytest.approx(368.0)
+    # O combo continua sincronizado quando o raio muda manualmente.
+    panel.spins["wheel_radius_mm"].setValue(336.0)
+    assert panel.wheel_combo.currentText() == "700C x 25"
+
+
+def test_preset_de_roda_invalido_e_revertido(app) -> None:
+    panel = ParametersPanel()
+    index = panel.wheel_combo.findText("20 x 1.75")
+    assert index >= 0
+    panel.wheel_combo.setCurrentIndex(index)
+    # 20" com queda de BB padrão (70 mm) deixaria o BB baixo demais (177,5 mm).
+    assert panel.spins["wheel_radius_mm"].value() == pytest.approx(336.0)
+    assert panel.wheel_combo.currentText() == "700C x 25"
+    assert "bb_height" in panel.error_label.text()
+
+
+def test_todos_presets_de_roda_estao_no_combo(app) -> None:
+    panel = ParametersPanel()
+    assert [
+        panel.wheel_combo.itemText(i) for i in range(panel.wheel_combo.count())
+    ] == [p.label for p in WHEEL_PRESETS]
+
+
+def test_canvas_enquadra_quadro_e_rodas_sem_corte(app) -> None:
+    canvas = FrameCanvas()
+    canvas.resize(900, 700)
+    params = FrameParams()
+    geom = calculate_geometry(params)
+    canvas.set_geometry(geom)
+    canvas.show()
+    app.processEvents()
+
+    rect = canvas.sceneRect()
+    radius = params.wheel_radius_mm
+    for axle in (geom.rear_axle, geom.front_axle):
+        assert rect.left() <= axle.x - radius
+        assert rect.right() >= axle.x + radius
+        assert rect.top() <= -(axle.y + radius)
+        assert rect.bottom() >= -(axle.y - radius)
+
+    visible = canvas.mapToScene(canvas.viewport().rect()).boundingRect()
+    assert visible.contains(rect)
+
+    # Após redimensionar, a cena deve continuar inteira dentro do viewport.
+    canvas.resize(420, 320)
+    app.processEvents()
+    visible = canvas.mapToScene(canvas.viewport().rect()).boundingRect()
+    assert visible.contains(rect)

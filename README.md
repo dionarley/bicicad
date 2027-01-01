@@ -14,11 +14,20 @@ Recebe parâmetros de geometria do quadro (ângulos, comprimentos, offset do
 garfo, raio da roda, etc.) e gera o desenho técnico 2D em SVG, com
 visualização interativa na interface gráfica.
 
-Os parâmetros têm faixas realistas (estrada, gravel, MTB e pista) e a
-geometria é validada: ângulos/medidas fora da faixa, trail fora de
-35–140 mm, tubo superior com inclinação irreal ou altura de BB irreal são
-rejeitados. Na GUI, uma combinação inválida é revertida ao último valor
-válido com aviso; o eixo dianteiro é sempre nivelado com o traseiro.
+Os parâmetros têm faixas baseadas em geometrias publicadas (estrada, pista,
+gravel, MTB, BMX/dobráveis) e a geometria é validada: ângulos/medidas fora
+da faixa, trail fora de 35–155 mm, tubo superior com inclinação irreal ou
+altura de BB fora de 220–340 mm são rejeitados. Na GUI, uma combinação
+inválida é revertida ao último valor válido com aviso; o eixo dianteiro é
+sempre nivelado com o traseiro.
+
+O seletor **Roda (ISO/ETRTO)** converte o tamanho do pneu em raio externo
+(`BSD/2 + largura do pneu`): 700C x 25 → 336 mm, 700C x 40 → 351 mm,
+29 x 2.25 → 368 mm, 650B x 47 → 339 mm, 26 x 2.1 → 332,5 mm,
+24 x 1.95 → 303 mm, 20 x 1.75 → 247,5 mm, 20 x 2.0 → 253,8 mm.
+Fontes: Wikipedia *Bicycle and motorcycle geometry* / *Bicycle frame* e
+Sheldon Brown *Tire Sizing* (ISO/ETRTO). O ângulo do tubo do selim é medido
+da horizontal, com o topo recuando em direção à roda traseira.
 
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em
