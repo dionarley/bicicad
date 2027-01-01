@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QEvent, Signal
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QComboBox,
@@ -33,6 +33,7 @@ class ParametersPanel(QWidget):
     """
 
     parameters_changed = Signal(object)
+    parameter_focused = Signal(str)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -90,6 +91,7 @@ class ParametersPanel(QWidget):
             spin.setToolTip(field.help)
             spin.setKeyboardTracking(False)
             spin.valueChanged.connect(self._emit_changed)
+            spin.installEventFilter(self)
             self.spins[field.attr] = spin
             form.addRow(field.label, spin)
 
@@ -106,6 +108,14 @@ class ParametersPanel(QWidget):
 
         self._sync_wheel_combo(self._last_valid.wheel_radius_mm)
         self._sync_category_combo(self._last_valid)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 (API Qt)
+        if event.type() == QEvent.Type.FocusIn:
+            for attr, spin in self.spins.items():
+                if spin is obj:
+                    self.parameter_focused.emit(attr)
+                    break
+        return super().eventFilter(obj, event)
 
     def _sync_category_combo(self, params: FrameParams) -> None:
         index = -1

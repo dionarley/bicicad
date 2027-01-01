@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .bikefit import FIT_BODY_COLOR, FIT_MARKER_COLOR, FitResult
+from .details import DetailCircle, DetailLine, DetailPolygon, build_details
 from .dimensions import (
     DIM_COLOR,
     DIM_TEXT_COLOR,
@@ -21,6 +22,7 @@ from .geometry import (
     axle_steering_line,
     segments,
 )
+from .layers import DETAIL_COLOR, DETAIL_FILL, TUBE_WIDTHS_MM, Layers
 
 
 @dataclass
@@ -32,10 +34,10 @@ class SvgConfig:
     stroke_color: str = "#1a1a2e"
     fill_color: str = "none"
     show_dimensions: bool = True
+    layers: Layers = field(default_factory=Layers)
 
 
 def _bounds(points: list[Point]) -> tuple[float, float, float, float]:
-    """Retorna (min_x, min_y, max_x, max_y) dos pontos."""
     xs = [p.x for p in points]
     ys = [p.y for p in points]
     return min(xs), min(ys), max(xs), max(ys)
@@ -57,10 +59,6 @@ def _transform(
     return x, y
 
 
-def _point_str(p: Point, cfg: SvgConfig) -> str:
-    return f"{p[0]:.2f},{p[1]:.2f}"
-
-
 def export_frame_svg(
     geom: FrameGeometry,
     path: str,
@@ -72,19 +70,29 @@ def export_frame_svg(
     if cfg is None:
         cfg = SvgConfig()
 
+    layers = cfg.layers
+    annotations = cfg.show_dimensions
+    show_dims = annotations and layers.dimensions
+    show_ground = annotations and layers.ground
+    show_bikefit = layers.bikefit and fit is not None
+
     segs = segments(geom)
     params = geom.params
+    dims = build_dimensions(geom)
+    details = build_details(geom, fit) if layers.details else None
 
-    # Coleta todos os pontos para calcular bounds e escala
+    # Coleta todos os pontos visíveis para calcular bounds e escala
     all_points: list[Point] = []
-    for p1, p2 in segs.values():
-        all_points.extend([p1, p2])
-    all_points.append(geom.rear_axle)
-    all_points.append(geom.front_axle)
-    all_points.append(geom.bb)
-    axle_top, axle_bottom = axle_steering_line(geom)
-    all_points.extend([axle_top, axle_bottom])
-    if fit is not None:
+    if layers.frame:
+        for p1, p2 in segs.values():
+            all_points.extend([p1, p2])
+        all_points.extend([geom.bb, geom.rear_axle, geom.front_axle])
+    if layers.aux_line:
+        axle_top, axle_bottom = axle_steering_line(geom)
+        all_points.extend([axle_top, axle_bottom])
+    if layers.wheels:
+        all_points.extend([geom.rear_axle, geom.front_axle])
+    if show_bikefit and fit is not None:
         all_points.extend(
             [
                 Point(fit.saddle_x_mm, fit.saddle_y_mm),
@@ -95,9 +103,19 @@ def export_frame_svg(
                 Point(fit.shoulder_x_mm, fit.shoulder_y_mm),
             ]
         )
-
-    dims = build_dimensions(geom)
-    if cfg.show_dimensions:
+    if details is not None:
+        for ln in details.lines:
+            all_points.extend([ln.a, ln.b])
+        for ci in details.circles:
+            all_points.extend(
+                [
+                    Point(ci.center.x - ci.radius, ci.center.y - ci.radius),
+                    Point(ci.center.x + ci.radius, ci.center.y + ci.radius),
+                ]
+            )
+        for poly in details.polygons:
+            all_points.extend(poly.points)
+    if show_dims:
         for dim in dims.linear:
             all_points.extend([dim.dim_a, dim.dim_b])
         for angle in dims.angles:
@@ -106,15 +124,26 @@ def export_frame_svg(
                     angle.vertex, angle.start_deg, angle.end_deg, angle.radius * 1.5
                 )
             )
+    if show_ground:
         all_points.extend(dims.ground)
+
+    if not all_points:
+        all_points.extend([geom.bb, geom.rear_axle, geom.front_axle])
 
     min_x, min_y, max_x, max_y = _bounds(all_points)
 
-    # Adiciona espaço para as rodas (raio)
-    min_x -= params.wheel_radius_mm
-    max_x += params.wheel_radius_mm
-    min_y -= params.wheel_radius_mm
-    max_y += params.wheel_radius_mm
+    # Adiciona espaço para as rodas (raio) quando visíveis
+    if layers.wheels:
+        min_x -= params.wheel_radius_mm
+        max_x += params.wheel_radius_mm
+        min_y -= params.wheel_radius_mm
+        max_y += params.wheel_radius_mm
+    else:
+        pad = 60.0
+        min_x -= pad
+        max_x += pad
+        min_y -= pad
+        max_y += pad
 
     range_x = max_x - min_x
     range_y = max_y - min_y
@@ -131,7 +160,7 @@ def export_frame_svg(
         f'width="{cfg.width_mm}mm" height="{cfg.height_mm}mm" '
         f'viewBox="0 0 {cfg.width_mm} {cfg.height_mm}">'
     )
-    lines.append(f'  <title>bicicad - frame side view</title>')
+    lines.append('  <title>bicicad - frame side view</title>')
     lines.append(
         f'  <rect width="{cfg.width_mm}" height="{cfg.height_mm}" '
         f'fill="white" stroke="none"/>'
@@ -141,39 +170,80 @@ def export_frame_svg(
         return _transform(p, min_x, min_y, scale, scale, cfg)
 
     # Linha imaginária paralela à direção/garfo passando pelo eixo dianteiro
-    ax1, ay1 = t(axle_top)
-    ax2, ay2 = t(axle_bottom)
-    lines.append(
-        f'  <line x1="{ax1:.2f}" y1="{ay1:.2f}" x2="{ax2:.2f}" y2="{ay2:.2f}" '
-        f'stroke="{AXLE_LINE_COLOR}" stroke-width="{cfg.stroke_width * 0.75:.2f}" '
-        f'stroke-dasharray="{AXLE_LINE_DASHARRAY}" stroke-linecap="round" />'
-    )
-
-    # Tubos do quadro
-    for name, (p1, p2) in segs.items():
-        x1, y1 = t(p1)
-        x2, y2 = t(p2)
+    if layers.aux_line:
+        axle_top, axle_bottom = axle_steering_line(geom)
+        ax1, ay1 = t(axle_top)
+        ax2, ay2 = t(axle_bottom)
         lines.append(
-            f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
-            f'stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}" '
-            f'stroke-linecap="round" />'
+            f'  <line x1="{ax1:.2f}" y1="{ay1:.2f}" x2="{ax2:.2f}" y2="{ay2:.2f}" '
+            f'stroke="{AXLE_LINE_COLOR}" stroke-width="{cfg.stroke_width * 0.75:.2f}" '
+            f'stroke-dasharray="{AXLE_LINE_DASHARRAY}" stroke-linecap="round" '
+            f'data-layer="aux_line" />'
         )
 
-    # Rodas
-    rx, ry = t(geom.rear_axle)
-    lines.append(
-        f'  <circle cx="{rx:.2f}" cy="{ry:.2f}" r="{params.wheel_radius_mm * scale:.2f}" '
-        f'fill="none" stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}"/>'
-    )
-    fx, fy = t(geom.front_axle)
-    lines.append(
-        f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="{params.wheel_radius_mm * scale:.2f}" '
-        f'fill="none" stroke="{cfg.stroke_color}" stroke-width="{cfg.stroke_width}"/>'
-    )
+    # Tubos do quadro com perfil (contorno + miolo) em duas linhas
+    if layers.frame:
+        for name, (p1, p2) in segs.items():
+            x1, y1 = t(p1)
+            x2, y2 = t(p2)
+            width_mm = TUBE_WIDTHS_MM.get(name, 14.0)
+            outer = max(cfg.stroke_width, width_mm * scale)
+            inner = max(0.6, (width_mm - 3.0) * scale)
+            lines.append(
+                f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+                f'stroke="{cfg.stroke_color}" stroke-width="{outer:.2f}" '
+                f'stroke-linecap="round" data-layer="frame" />'
+            )
+            lines.append(
+                f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+                f'stroke="#ffffff" stroke-width="{inner:.2f}" '
+                f'stroke-linecap="round" data-layer="frame" />'
+            )
 
-    # Manequim simplificado do ciclista (quadril–joelho–tornozelo e
-    # quadril–ombro–guidão)
-    if fit is not None:
+    # Rodas
+    if layers.wheels:
+        for axle in (geom.rear_axle, geom.front_axle):
+            cx, cy = t(axle)
+            lines.append(
+                f'  <circle cx="{cx:.2f}" cy="{cy:.2f}" '
+                f'r="{params.wheel_radius_mm * scale:.2f}" '
+                f'fill="none" stroke="{cfg.stroke_color}" '
+                f'stroke-width="{cfg.stroke_width:.2f}" data-layer="wheels"/>'
+            )
+
+    # Detalhes de fábrica (selim, guidão, pedivela, dropouts)
+    if details is not None:
+        for ln in details.lines:
+            x1, y1 = t(ln.a)
+            x2, y2 = t(ln.b)
+            lines.append(
+                f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+                f'stroke="{DETAIL_COLOR}" stroke-width="{max(1.0, ln.width * scale):.2f}" '
+                f'stroke-linecap="round" data-layer="details" />'
+            )
+        for ci in details.circles:
+            cx, cy = t(ci.center)
+            lines.append(
+                f'  <circle cx="{cx:.2f}" cy="{cy:.2f}" '
+                f'r="{ci.radius * scale:.2f}" '
+                f'fill="{DETAIL_FILL if ci.fill else "none"}" '
+                f'stroke="{DETAIL_COLOR}" '
+                f'stroke-width="{max(1.0, ci.width * scale):.2f}" '
+                f'data-layer="details" />'
+            )
+        for poly in details.polygons:
+            pts_str = " ".join(
+                f"{t(pt)[0]:.2f},{t(pt)[1]:.2f}" for pt in poly.points
+            )
+            lines.append(
+                f'  <polygon points="{pts_str}" '
+                f'fill="{DETAIL_FILL if poly.fill else "none"}" '
+                f'stroke="{DETAIL_COLOR}" stroke-width="1.2" '
+                f'data-layer="details" />'
+            )
+
+    # Manequim simplificado do ciclista
+    if show_bikefit and fit is not None:
         paths = (
             (
                 (fit.hip_x_mm, fit.hip_y_mm),
@@ -195,36 +265,44 @@ def export_frame_svg(
                     f'x2="{x2:.2f}" y2="{y2:.2f}" '
                     f'stroke="{FIT_BODY_COLOR}" '
                     f'stroke-width="{cfg.stroke_width * 0.8:.2f}" '
-                    f'stroke-linecap="round" />'
+                    f'stroke-linecap="round" data-layer="bikefit" />'
                 )
 
     # Marcadores de bike fit: referência do selim e centro do guidão
-    if fit is not None:
+    if show_bikefit and fit is not None:
         sx, sy = t(Point(fit.saddle_x_mm, fit.saddle_y_mm))
         bx, by = t(Point(fit.bar_x_mm, fit.bar_y_mm))
         for cx, cy in ((sx, sy), (bx, by)):
             lines.append(
                 f'  <circle cx="{cx:.2f}" cy="{cy:.2f}" r="6" '
                 f'stroke="{FIT_MARKER_COLOR}" fill="{FIT_MARKER_COLOR}" '
-                f'stroke-width="{cfg.stroke_width:.2f}"/>'
+                f'stroke-width="{cfg.stroke_width:.2f}" data-layer="bikefit"/>'
             )
 
     # Pontos principais
-    bmx, bmy = t(geom.bb)
-    lines.append(f'  <circle cx="{bmx:.2f}" cy="{bmy:.2f}" r="4" fill="{cfg.stroke_color}"/>')
-    lines.append(f'  <circle cx="{rx:.2f}" cy="{ry:.2f}" r="3" fill="{cfg.stroke_color}"/>')
-    lines.append(f'  <circle cx="{fx:.2f}" cy="{fy:.2f}" r="3" fill="{cfg.stroke_color}"/>')
+    if layers.frame:
+        for point, radius in (
+            (geom.bb, 4.0),
+            (geom.rear_axle, 3.0),
+            (geom.front_axle, 3.0),
+        ):
+            px, py = t(point)
+            lines.append(
+                f'  <circle cx="{px:.2f}" cy="{py:.2f}" r="{radius:g}" '
+                f'fill="{cfg.stroke_color}" data-layer="frame"/>'
+            )
 
-    # Linha do solo, cotas lineares e angulares (fase P0 do desenho 2D)
-    if cfg.show_dimensions:
+    # Linha do solo, cotas lineares e angulares
+    if show_ground:
         g1 = t(dims.ground[0])
         g2 = t(dims.ground[1])
         lines.append(
             f'  <line x1="{g1[0]:.2f}" y1="{g1[1]:.2f}" '
             f'x2="{g2[0]:.2f}" y2="{g2[1]:.2f}" '
-            f'stroke="{GROUND_COLOR}" stroke-width="1.2" />'
+            f'stroke="{GROUND_COLOR}" stroke-width="1.2" data-layer="ground" />'
         )
 
+    if show_dims:
         arrow_len = 14.0
         arrow_half = 5.0
         for dim in dims.linear:
@@ -241,7 +319,7 @@ def export_frame_svg(
             bx, by = t(b)
             lines.append(
                 f'  <line x1="{ax:.2f}" y1="{ay:.2f}" x2="{bx:.2f}" y2="{by:.2f}" '
-                f'stroke="{DIM_COLOR}" stroke-width="1.1" />'
+                f'stroke="{DIM_COLOR}" stroke-width="1.1" data-layer="dimensions" />'
             )
             for tip, sign in ((a, 1.0), (b, -1.0)):
                 base = Point(
@@ -254,9 +332,8 @@ def export_frame_svg(
                 pts_str = " ".join(f"{px:.2f},{py:.2f}" for px, py in pts)
                 lines.append(
                     f'  <polygon points="{pts_str}" fill="{DIM_COLOR}" '
-                    f'stroke="none" />'
+                    f'stroke="none" data-layer="dimensions" />'
                 )
-            # Texto da cota, deslocado perpendicularmente no meio do segmento.
             mid = Point(
                 a.x + dx * 0.5 + nx * 12.0,
                 a.y + dy * 0.5 + ny * 12.0,
@@ -265,7 +342,7 @@ def export_frame_svg(
             lines.append(
                 f'  <text x="{mx:.2f}" y="{my:.2f}" text-anchor="middle" '
                 f'font-family="DejaVu Sans, sans-serif" font-size="13" '
-                f'fill="{DIM_TEXT_COLOR}">{dim.text}</text>'
+                f'fill="{DIM_TEXT_COLOR}" data-layer="dimensions">{dim.text}</text>'
             )
 
         for angle in dims.angles:
@@ -281,7 +358,7 @@ def export_frame_svg(
             )
             lines.append(
                 f'  <path d="{d}" fill="none" stroke="{DIM_COLOR}" '
-                f'stroke-width="1.1" />'
+                f'stroke-width="1.1" data-layer="dimensions" />'
             )
             mid_deg = math.radians((angle.start_deg + angle.end_deg) / 2.0)
             label_pt = Point(
@@ -292,7 +369,7 @@ def export_frame_svg(
             lines.append(
                 f'  <text x="{lx:.2f}" y="{ly:.2f}" text-anchor="middle" '
                 f'font-family="DejaVu Sans, sans-serif" font-size="13" '
-                f'fill="{DIM_TEXT_COLOR}">{angle.text}</text>'
+                f'fill="{DIM_TEXT_COLOR}" data-layer="dimensions">{angle.text}</text>'
             )
 
     lines.append('</svg>')

@@ -451,3 +451,57 @@ def test_canvas_desenha_cotas_e_tem_zoom_e_enquadramento(app) -> None:
     assert window._dims_action.isChecked() is False
     window._dims_action.setChecked(True)
     assert canvas.show_dimensions is True
+
+
+def test_canvas_camadas_perfis_detalhes_e_destaque(app) -> None:
+    from PySide6.QtGui import QColor, QFocusEvent
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QGraphicsLineItem
+    from bicicad.gui.main_window import MainWindow
+    from bicicad.layers import Layers, HIGHLIGHT_COLOR
+
+    window = MainWindow()
+    canvas = window._canvas
+
+    def layer_items(name):
+        return [it for it in canvas.scene().items() if it.data(0) == name]
+
+    assert layer_items("frame")
+    assert layer_items("wheels")
+    assert layer_items("details")
+    # Perfis de tubo: linha externa mais grossa que a interna.
+    frame_lines = [it for it in layer_items("frame") if isinstance(it, QGraphicsLineItem)]
+    assert max(it.pen().widthF() for it in frame_lines) >= 10.0
+
+    # Desligar camadas remove os itens do canvas.
+    canvas.set_layers(Layers(wheels=False, details=False, dimensions=False))
+    assert not layer_items("wheels")
+    assert not layer_items("details")
+    assert not layer_items("dimensions")
+    assert layer_items("frame")
+    canvas.set_layers(Layers())
+    assert layer_items("wheels")
+
+    # Foco no parâmetro acende tubo/cota correspondente.
+    spin = window._params_panel.spins["head_tube_angle_deg"]
+    app.sendEvent(spin, QFocusEvent(QEvent.Type.FocusIn))
+    app.processEvents()
+    assert canvas.highlighted_attribute == "head_tube_angle_deg"
+    highlighted = [it for it in canvas.scene().items() if it.data(1) is True]
+    assert highlighted
+    assert any(
+        getattr(it, "pen", None) is not None
+        and it.pen().color() == QColor(HIGHLIGHT_COLOR)
+        for it in highlighted
+    )
+
+    # Ação de menu liga/desliga camada de detalhes.
+    assert window._layer_actions["details"].isChecked() is True
+    window._layer_actions["details"].setChecked(False)
+    assert not layer_items("details")
+    window._layer_actions["details"].setChecked(True)
+    assert layer_items("details")
+
+    # Destaque some ao focar um parâmetro sem geometria mapeada? (limpa no clear)
+    canvas.set_highlight(None)
+    assert canvas.highlighted_attribute is None

@@ -46,6 +46,14 @@ auxiliar tracejada). No canvas, `+`/`−` ou `Ctrl` + roda ampliam/reduzem,
 `0` reenquadra tudo e `D` liga/desliga as cotas; no SVG, `SvgConfig` aceita
 `show_dimensions=False` para exportação limpa.
 
+O desenho 2D também tem **perfis de tubo** com espessura (contorno + miolo,
+em duas linhas), **detalhes de fábrica** parametrizados (canote/selim, mesa e
+guidão, pedivela/coroa/pedal, coroa do garfo e dropouts) e **camadas
+ligáveis/desligáveis** no menu **Exibir → Camadas** (quadro, rodas, detalhes,
+bike fit, cotas, linha auxiliar e linha do solo). Ao focar um campo de
+geometria no painel esquerdo, o tubo e a cota correspondentes acendem no
+desenho em laranja (`#e8590c`).
+
 O seletor **Roda (ISO/ETRTO)** converte o tamanho do pneu em raio externo
 (`BSD/2 + largura do pneu`): 700C x 25 → 336 mm, 700C x 40 → 351 mm,
 29 x 2.25 → 368 mm, 650B x 47 → 339 mm, 26 x 2.1 → 332,5 mm,

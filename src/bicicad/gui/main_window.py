@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from ..bikefit import FitInput, FitResult, compute_bike_fit
 from ..checks import check_build
 from ..geometry import FrameParams, calculate_geometry, geometry_metrics
+from ..layers import Layers
 from ..project import Project, load_project, save_project
 from ..standards import FrameStandards
 from ..svg_export import SvgConfig, export_frame_svg
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow):
         # --- Coluna esquerda: ficha de especificação (rolável) ---
         self._params_panel = ParametersPanel()
         self._params_panel.parameters_changed.connect(self._on_parameters_changed)
+        self._params_panel.parameter_focused.connect(self._on_parameter_focused)
 
         self._standards_panel = StandardsPanel()
         self._standards_panel.standards_changed.connect(self._on_standards_changed)
@@ -219,12 +221,29 @@ class MainWindow(QMainWindow):
 
         view_menu.addSeparator()
 
-        self._dims_action = QAction("Mostrar &cotas", self)
-        self._dims_action.setCheckable(True)
-        self._dims_action.setChecked(True)
-        self._dims_action.setShortcut(QKeySequence("D"))
-        self._dims_action.toggled.connect(self._on_dimensions_toggled)
-        view_menu.addAction(self._dims_action)
+        layers_menu = view_menu.addMenu("&Camadas")
+        layer_labels = (
+            ("frame", "Quadro e tubos"),
+            ("wheels", "Rodas"),
+            ("details", "Detalhes (selim, guidão, pedivela, dropouts)"),
+            ("bikefit", "Bike fit / manequim"),
+            ("dimensions", "Cotas"),
+            ("aux_line", "Linha auxiliar do eixo dianteiro"),
+            ("ground", "Linha do solo"),
+        )
+        self._layer_actions: dict[str, QAction] = {}
+        for key, label in layer_labels:
+            action = QAction(label, self)
+            action.setCheckable(True)
+            action.setChecked(getattr(Layers(), key))
+            action.toggled.connect(
+                lambda checked, k=key: self._on_layer_toggled(k, checked)
+            )
+            if key == "dimensions":
+                action.setShortcut(QKeySequence("D"))
+                self._dims_action = action
+            layers_menu.addAction(action)
+            self._layer_actions[key] = action
 
         help_menu = menu_bar.addMenu("&Ajuda")
         about_action = QAction("&Sobre", self)
@@ -232,8 +251,19 @@ class MainWindow(QMainWindow):
         help_menu.addAction(about_action)
 
     # ------------------------------------------------------------- state
-    def _on_dimensions_toggled(self, visible: bool) -> None:
-        self._canvas.set_show_dimensions(visible)
+    def _on_parameter_focused(self, attr: str) -> None:
+        self._canvas.set_highlight(attr)
+
+    def _on_layer_toggled(self, key: str, checked: bool) -> None:
+        if key == "dimensions":
+            self._canvas.set_show_dimensions(checked)
+            return
+        values = {
+            name: action.isChecked()
+            for name, action in self._layer_actions.items()
+        }
+        values[key] = checked
+        self._canvas.set_layers(Layers(**values))
 
     def _apply_initial_state(self) -> None:
         self._canvas.set_geometry(self._geom)

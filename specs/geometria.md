@@ -291,6 +291,20 @@ tudo como itens `QGraphics*` e oferece zoom (`+`/`−`/`Ctrl`+roda), enquadrar
 cotas por padrão e aceita `SvgConfig(show_dimensions=False)` para o desenho
 limpo (sem textos, cotas e linha do solo).
 
+## Camadas, perfis e detalhes (P1)
+
+- `bicicad.layers.Layers` define as camadas `frame`, `wheels`, `bikefit`,
+  `dimensions`, `aux_line`, `ground` e `details`; o canvas e o SVG aplicam
+  exatamente o mesmo estado. No SVG cada elemento recebe `data-layer`.
+- `TUBE_WIDTHS_MM` dá a espessura visual de cada tubo (selim 16, superior 16,
+  direção 18, inferior 22, escora 12, viga 10, garfo 12, offset 8 mm). O tubo
+  é desenhado como banda: contorno na cor do quadro + miolo branco.
+- `bicicad.details.build_details(geom, fit)` gera silhuetas de canote, selim,
+  mesa/guidão, coroa/pedivela/pedal e dropouts/coroa do garfo.
+- `PARAM_HIGHLIGHTS` mapeia cada parâmetro do painel para tubos, cotas e/ou
+  arcos; o canvas acende esses itens em `HIGHLIGHT_COLOR = #e8590c` quando o
+  campo recebe foco (`ParametersPanel.parameter_focused`).
+
 ## Saída SVG
 
 - Camada: quadro (tubos, inclui lâmina do garfo e offset)
