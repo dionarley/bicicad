@@ -34,7 +34,7 @@ def test_rear_axle_acima_do_bb() -> None:
     geom = calculate_geometry(params)
     assert geom.rear_axle.x < 0
     assert geom.rear_axle.y > 0
-    assert abs(geom.rear_axle.x - (-410.0)) < 0.01
+    assert abs(geom.rear_axle.x - (-math.sqrt(410.0**2 - 70.0**2))) < 1e-6
     assert abs(geom.rear_axle.y - 70.0) < 0.01
 
 
@@ -207,3 +207,61 @@ def test_linha_imaginaria_paralela_a_direcao_pelo_eixo_dianteiro() -> None:
     assert cross / length == pytest.approx(0.0, abs=1e-9)
     assert min(p1.x, p2.x) < axle.x < max(p1.x, p2.x)
     assert min(p1.y, p2.y) < axle.y < max(p1.y, p2.y)
+
+
+def test_chainstay_e_distancia_real_bb_eixo() -> None:
+    """chainstay_length_mm é a distância real BB→eixo, não a projeção horizontal."""
+    params = FrameParams(chainstay_length_mm=410.0, bb_drop_mm=70.0)
+    geom = calculate_geometry(params)
+    real_len = math.hypot(geom.rear_axle.x, geom.rear_axle.y)
+    assert real_len == pytest.approx(410.0)
+    assert geom.rear_axle.y == pytest.approx(70.0)
+    assert geom.rear_axle.x == pytest.approx(-math.sqrt(410.0**2 - 70.0**2))
+    assert geom.rear_axle.x > -410.0  # projeção horizontal é menor
+
+
+def test_reach_e_stack_editaveis() -> None:
+    """Reach e stack podem ser definidos diretamente como no catálogo do quadro."""
+    geom = calculate_geometry(FrameParams(reach_mm=400.0))
+    assert geom.head_tube_top.x == pytest.approx(400.0)
+
+    # Stack fixo recalcula o A-C efetivo do garfo para manter eixos nivelados.
+    geom2 = calculate_geometry(FrameParams(stack_mm=560.0))
+    assert geom2.head_tube_top.y == pytest.approx(560.0)
+    assert geom2.front_axle.y == pytest.approx(70.0)
+    assert geom2.effective_fork_length_mm != pytest.approx(390.0)
+    # O garfo desenhado usa o A-C efetivo e continua paralelo à direção.
+    crown, axis_end = segments(geom2)["fork"]
+    len_drawn = math.hypot(axis_end.x - crown.x, axis_end.y - crown.y)
+    assert len_drawn == pytest.approx(geom2.effective_fork_length_mm)
+
+
+def test_metricas_de_geometria_do_catalogo() -> None:
+    """Cotas calculadas: ETT, ângulo do tubo superior, wheelbase, trail, standover."""
+    from bicicad.geometry import geometry_metrics
+
+    params = FrameParams(reach_mm=390.0, stack_mm=560.0)
+    geom = calculate_geometry(params)
+    m = geometry_metrics(geom)
+    assert m.stack_mm == pytest.approx(560.0)
+    assert m.reach_mm == pytest.approx(390.0)
+    ang_s = math.radians(params.seat_tube_angle_deg)
+    assert m.ett_mm == pytest.approx(390.0 + 560.0 / math.tan(ang_s))
+    assert m.seat_tube_angle_virtual_deg == pytest.approx(params.seat_tube_angle_deg)
+    assert m.top_tube_length_mm == pytest.approx(
+        math.dist(
+            (geom.seat_tube_top.x, geom.seat_tube_top.y),
+            (geom.head_tube_top.x, geom.head_tube_top.y),
+        )
+    )
+    assert m.front_center_mm == pytest.approx(geom.front_axle.x)
+    assert m.rear_center_mm == pytest.approx(params.chainstay_length_mm)
+    assert m.wheelbase_mm == pytest.approx(geom.front_axle.x - geom.rear_axle.x)
+    assert m.bb_height_mm == pytest.approx(params.wheel_radius_mm - params.bb_drop_mm)
+    assert m.bb_drop_mm == pytest.approx(params.bb_drop_mm)
+    ang = math.radians(params.head_tube_angle_deg)
+    trail = (params.wheel_radius_mm * math.cos(ang) - params.fork_offset_mm) / math.sin(ang)
+    assert m.trail_mm == pytest.approx(trail)
+    ground_y = params.bb_drop_mm - params.wheel_radius_mm
+    min_top_y = min(geom.seat_tube_top.y, geom.head_tube_top.y)
+    assert m.standover_mm == pytest.approx(min_top_y - ground_y)

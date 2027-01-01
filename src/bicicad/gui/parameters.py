@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -41,8 +42,9 @@ class ParametersPanel(QWidget):
 
         layout = QVBoxLayout(self)
 
-        group = QGroupBox("Geometria do Quadro (mm / graus)")
-        form = QFormLayout(group)
+        model_group = QGroupBox("Modelo e roda")
+        model_form = QFormLayout(model_group)
+        model_form.setVerticalSpacing(8)
 
         self.category_combo = QComboBox()
         self.category_combo.setPlaceholderText("Personalizado")
@@ -52,8 +54,9 @@ class ParametersPanel(QWidget):
         )
         for preset in FRAME_PRESETS:
             self.category_combo.addItem(f"{preset.label}", preset.key)
+        self.category_combo.setMaximumWidth(230)
         self.category_combo.currentIndexChanged.connect(self._on_category_changed)
-        form.addRow("Categoria / modelo", self.category_combo)
+        model_form.addRow("Categoria / modelo", self.category_combo)
 
         self.wheel_combo = QComboBox()
         self.wheel_combo.setPlaceholderText("Personalizado")
@@ -66,16 +69,23 @@ class ParametersPanel(QWidget):
                 preset.label,
                 preset.radius_mm,
             )
+        self.wheel_combo.setMaximumWidth(230)
         self.wheel_combo.currentIndexChanged.connect(self._on_wheel_preset_changed)
-        form.addRow("Roda (ISO/ETRTO)", self.wheel_combo)
+        model_form.addRow("Roda (ISO/ETRTO)", self.wheel_combo)
+        layout.addWidget(model_group)
 
+        group = QGroupBox("Geometria do quadro (mm / graus)")
+        form = QFormLayout(group)
+        form.setVerticalSpacing(6)
         self.spins: dict[str, QDoubleSpinBox] = {}
 
         for field in PARAM_FIELDS:
             spin = QDoubleSpinBox()
+            spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
             spin.setRange(field.min, field.max)
             spin.setSingleStep(field.step)
             spin.setDecimals(1)
+            spin.setMaximumWidth(130)
             spin.setValue(field.default)
             spin.setToolTip(field.help)
             spin.setKeyboardTracking(False)
@@ -157,6 +167,22 @@ class ParametersPanel(QWidget):
         self.error_label.setVisible(False)
         self._sync_wheel_combo(params.wheel_radius_mm)
         self._sync_category_combo(params)
+        self.parameters_changed.emit(params)
+
+    def set_parameters(self, params: FrameParams) -> None:
+        """Aplica um conjunto de parâmetros validado (abrir projeto)."""
+        validate_params(params)
+        self._updating = True
+        try:
+            for name, spin in self.spins.items():
+                spin.setValue(getattr(params, name))
+            self._last_valid = params
+            self.error_label.setText("")
+            self.error_label.setVisible(False)
+            self._sync_wheel_combo(params.wheel_radius_mm)
+            self._sync_category_combo(params)
+        finally:
+            self._updating = False
         self.parameters_changed.emit(params)
 
     def _restore_last_valid(self) -> None:

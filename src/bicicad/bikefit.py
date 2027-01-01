@@ -116,6 +116,11 @@ class FitInput:
     arm_length_mm: float = 0.0
     saddle_tilt_deg: float = 0.0
     cleat_offset_mm: float = 0.0
+    foot_length_mm: float = 260.0
+    fork_steerer_length_mm: float = 300.0
+    headset_stack_mm: float = 15.0
+    stem_clamp_height_mm: float = 40.0
+    seatpost_min_insertion_mm: float = 100.0
     method: FitMethod | str = FitMethod.LEMOND
     riding_style: RidingStyle | str = RidingStyle.BALANCED
 
@@ -256,6 +261,51 @@ FIT_FIELDS: tuple[ParamField, ...] = (
         "0 = eixo do pedal alinhado à bola do pé; positivo = eixo avançado "
         "em relação à bola (evite); negativo = atrasado.",
     ),
+    ParamField(
+        "foot_length_mm",
+        "Comprimento do pé (mm)",
+        260.0,
+        220.0,
+        330.0,
+        5.0,
+        "Comprimento do pé/calçado, usado na verificação de toe overlap.",
+    ),
+    ParamField(
+        "fork_steerer_length_mm",
+        "Tubo de direção do garfo (mm)",
+        300.0,
+        200.0,
+        400.0,
+        5.0,
+        "Comprimento total do tubo de direção (steerer) do garfo, antes do corte.",
+    ),
+    ParamField(
+        "headset_stack_mm",
+        "Caixa de direção (mm)",
+        15.0,
+        0.0,
+        40.0,
+        1.0,
+        "Altura somada pela caixa de direção (cones/copos) no eixo de direção.",
+    ),
+    ParamField(
+        "stem_clamp_height_mm",
+        "Altura do avanço (mm)",
+        40.0,
+        25.0,
+        60.0,
+        1.0,
+        "Altura da abraçadeira do avanço no tubo de direção.",
+    ),
+    ParamField(
+        "seatpost_min_insertion_mm",
+        "Inserção mínima do canote (mm)",
+        100.0,
+        50.0,
+        200.0,
+        5.0,
+        "Comprimento mínimo do canote que deve entrar no tubo do selim.",
+    ),
 )
 
 
@@ -317,6 +367,9 @@ class FitResult:
     knee_over_pedal_mm: float
     knee_flexion_bdc_deg: float
     shoulder_angle_deg: float
+
+    # Entrada efetiva (usada também pelas verificações de montagem)
+    input: FitInput | None = None
 
 
 def validate_fit_input(fit: FitInput) -> None:
@@ -650,4 +703,5 @@ def compute_bike_fit(frame: FrameParams, fit: FitInput) -> FitResult:
         knee_over_pedal_mm=knee_over_pedal,
         knee_flexion_bdc_deg=knee_flexion,
         shoulder_angle_deg=shoulder_angle,
+        input=fit,
     )

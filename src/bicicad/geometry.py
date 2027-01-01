@@ -141,6 +141,26 @@ PARAM_FIELDS: tuple[ParamField, ...] = (
         "pista ~390 mm, MTB/gravel ~430–440 mm, BMX 20 pol ~340–370 mm.",
     ),
     ParamField(
+        "reach_mm",
+        "Reach (mm)",
+        380.0,
+        320.0,
+        520.0,
+        5.0,
+        "Distância horizontal do centro do BB ao topo do tubo de direção.",
+    ),
+    ParamField(
+        "stack_mm",
+        "Stack (mm, 0 = auto)",
+        0.0,
+        0.0,
+        800.0,
+        5.0,
+        "Altura do topo do tubo de direção acima do BB. 0 deriva do garfo; "
+        ">0 fixa o stack e recalcula o A-C efetivo do garfo para manter os "
+        "eixos nivelados.",
+    ),
+    ParamField(
         "fork_length_mm",
         "Comprimento garfo (mm)",
         390.0,
@@ -199,6 +219,8 @@ class FrameParams:
     fork_offset_mm: float = 50.0
     bb_drop_mm: float = 70.0
     wheel_radius_mm: float = 336.0
+    reach_mm: float = 380.0
+    stack_mm: float = 0.0  # 0 = derivado do garfo (A-C)
 
 
 @dataclass(frozen=True)
@@ -311,10 +333,11 @@ FRAME_PRESETS: tuple[FramePreset, ...] = (
             seat_tube_length_mm=540.0,
             head_tube_length_mm=120.0,
             chainstay_length_mm=390.0,
-            fork_length_mm=370.0,
+            fork_length_mm=380.0,
             fork_offset_mm=45.0,
             bb_drop_mm=55.0,
             wheel_radius_mm=334.0,  # 700C x 23
+            reach_mm=390.0,
         ),
     ),
     FramePreset(
@@ -387,6 +410,8 @@ class FrameGeometry:
     fork_crown: Point
     fork_axis_end: Point
     params: FrameParams
+    stack_mm: float = 0.0
+    effective_fork_length_mm: float = 0.0
 
 
 def _deg(deg: float) -> float:
@@ -400,13 +425,26 @@ def _trail_mm(params: FrameParams) -> float:
     ) / math.sin(ang)
 
 
+def _effective_fork_length(params: FrameParams) -> float:
+    """A-C efetivo: o informado ou derivado do stack, mantendo eixos nivelados."""
+    if params.stack_mm > 0:
+        ang = _deg(params.head_tube_angle_deg)
+        return (
+            (params.stack_mm - params.bb_drop_mm + params.fork_offset_mm * math.cos(ang))
+            / math.sin(ang)
+            - params.head_tube_length_mm
+        )
+    return params.fork_length_mm
+
+
 def _stack_mm(params: FrameParams) -> float:
     """Altura do topo do tubo de direção para manter os dois eixos nivelados.
 
-    O eixo dianteiro é calculado ao longo do eixo de direção, com o offset
-    perpendicular; o stack é derivado para que ele fique na mesma altura do
-    eixo traseiro (Y = bb_drop).
+    Se ``stack_mm > 0``, usa o valor informado; caso contrário deriva do A-C
+    do garfo, com o eixo dianteiro na mesma altura do traseiro (Y = bb_drop).
     """
+    if params.stack_mm > 0:
+        return params.stack_mm
     ang = _deg(params.head_tube_angle_deg)
     return (
         params.bb_drop_mm
@@ -441,10 +479,26 @@ def validate_params(params: FrameParams) -> None:
     if errors:
         raise ValueError("Parâmetros inválidos: " + "; ".join(errors))
 
+    if params.chainstay_length_mm <= abs(params.bb_drop_mm) + _EPS:
+        errors.append(
+            "chainstay_length_mm: comprimento real deve ser maior que |bb_drop| "
+            f"({params.chainstay_length_mm:g} <= {abs(params.bb_drop_mm):g})"
+        )
+
+    if params.stack_mm > 0:
+        fork_eff = _effective_fork_length(params)
+        fmin = PARAM_SPECS["fork_length_mm"].min
+        fmax = PARAM_SPECS["fork_length_mm"].max
+        if not (fmin - _EPS <= fork_eff <= fmax + _EPS):
+            errors.append(
+                f"stack: {params.stack_mm:g} exige garfo A-C de "
+                f"{fork_eff:.1f} mm, incompatível com a faixa [{fmin:g}, {fmax:g}] mm"
+            )
+
     ang_s = _deg(params.seat_tube_angle_deg)
     seat_top_y = params.seat_tube_length_mm * math.sin(ang_s)
     stack = _stack_mm(params)
-    ett = REACH_MM + params.seat_tube_length_mm * math.cos(ang_s)
+    ett = params.reach_mm + params.seat_tube_length_mm * math.cos(ang_s)
     top_tube_angle = math.degrees(math.atan2(stack - seat_top_y, ett))
     trail = _trail_mm(params)
     bb_height = params.wheel_radius_mm - params.bb_drop_mm
@@ -487,9 +541,11 @@ def calculate_geometry(params: FrameParams) -> FrameGeometry:
         params.seat_tube_length_mm * math.sin(st_angle),
     )
 
-    # 3. Topo do tubo de direção: reach fixo e stack derivado do garfo/ângulo
+    # 3. Topo do tubo de direção: reach e stack (stack 0 = derivado do garfo)
     ht_angle = _deg(params.head_tube_angle_deg)
-    head_tube_top = Point(REACH_MM, _stack_mm(params))
+    stack = _stack_mm(params)
+    fork_effective = _effective_fork_length(params)
+    head_tube_top = Point(params.reach_mm, stack)
 
     # 4. Base do tubo de direção: desce e avança ao longo do eixo de direção
     head_tube_base = Point(
@@ -497,16 +553,20 @@ def calculate_geometry(params: FrameParams) -> FrameGeometry:
         head_tube_top.y - params.head_tube_length_mm * math.sin(ht_angle),
     )
 
-    # 5. Eixo traseiro (para trás e ACIMA do BB, na linha dos eixos)
-    rear_axle = Point(-params.chainstay_length_mm, params.bb_drop_mm)
+    # 5. Eixo traseiro (para trás e ACIMA do BB, na linha dos eixos).
+    #    chainstay_length_mm é a distância real BB→eixo (centro a centro).
+    cs_horizontal = math.sqrt(
+        params.chainstay_length_mm**2 - params.bb_drop_mm**2
+    )
+    rear_axle = Point(-cs_horizontal, params.bb_drop_mm)
 
     # 6. Coroa do garfo (base do tubo de direção)
     fork_crown = Point(head_tube_base.x, head_tube_base.y)
 
     # 7. Garfo: paralelo ao eixo de direção (mesmo ângulo do tubo de direção)
     fork_axis_end = Point(
-        fork_crown.x + params.fork_length_mm * math.cos(ht_angle),
-        fork_crown.y - params.fork_length_mm * math.sin(ht_angle),
+        fork_crown.x + fork_effective * math.cos(ht_angle),
+        fork_crown.y - fork_effective * math.sin(ht_angle),
     )
 
     # 8. Eixo dianteiro: offset (rake) perpendicular ao eixo de direção,
@@ -526,6 +586,69 @@ def calculate_geometry(params: FrameParams) -> FrameGeometry:
         fork_crown=fork_crown,
         fork_axis_end=fork_axis_end,
         params=params,
+        stack_mm=stack,
+        effective_fork_length_mm=fork_effective,
+    )
+
+
+@dataclass(frozen=True)
+class GeometryMetrics:
+    """Cotas calculadas do quadro, no padrão de catálogo de geometria."""
+
+    stack_mm: float
+    reach_mm: float
+    ett_mm: float
+    seat_tube_angle_virtual_deg: float
+    top_tube_length_mm: float
+    top_tube_angle_deg: float
+    wheelbase_mm: float
+    front_center_mm: float
+    rear_center_mm: float
+    bb_height_mm: float
+    bb_drop_mm: float
+    trail_mm: float
+    fork_effective_length_mm: float
+    standover_mm: float
+
+
+def geometry_metrics(geom: FrameGeometry) -> GeometryMetrics:
+    """Calcula as cotas de catálogo a partir da geometria."""
+    p = geom.params
+    ang_s = _deg(p.seat_tube_angle_deg)
+    stack = geom.stack_mm
+    # ETT: distância horizontal do topo da direção ao eixo do tubo do selim
+    # na mesma altura (ângulo do selim virtual).
+    ett = p.reach_mm + stack / math.tan(ang_s)
+    top_len = math.hypot(
+        geom.head_tube_top.x - geom.seat_tube_top.x,
+        geom.head_tube_top.y - geom.seat_tube_top.y,
+    )
+    top_ang = math.degrees(
+        math.atan2(
+            geom.head_tube_top.y - geom.seat_tube_top.y,
+            geom.head_tube_top.x - geom.seat_tube_top.x,
+        )
+    )
+    ground_y = p.bb_drop_mm - p.wheel_radius_mm
+    min_top_y = min(geom.seat_tube_top.y, geom.head_tube_top.y)
+    seat_angle_virtual = math.degrees(
+        math.atan2(stack, stack / math.tan(ang_s))
+    )
+    return GeometryMetrics(
+        stack_mm=stack,
+        reach_mm=p.reach_mm,
+        ett_mm=ett,
+        seat_tube_angle_virtual_deg=seat_angle_virtual,
+        top_tube_length_mm=top_len,
+        top_tube_angle_deg=top_ang,
+        wheelbase_mm=geom.front_axle.x - geom.rear_axle.x,
+        front_center_mm=geom.front_axle.x,
+        rear_center_mm=p.chainstay_length_mm,
+        bb_height_mm=p.wheel_radius_mm - p.bb_drop_mm,
+        bb_drop_mm=p.bb_drop_mm,
+        trail_mm=_trail_mm(p),
+        fork_effective_length_mm=geom.effective_fork_length_mm,
+        standover_mm=min_top_y - ground_y,
     )
 
 

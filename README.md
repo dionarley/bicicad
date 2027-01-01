@@ -19,7 +19,24 @@ gravel, MTB, BMX/dobráveis) e a geometria é validada: ângulos/medidas fora
 da faixa, trail fora de 35–155 mm, tubo superior com inclinação irreal ou
 altura de BB fora de 220–340 mm são rejeitados. Na GUI, uma combinação
 inválida é revertida ao último valor válido com aviso; o eixo dianteiro é
-sempre nivelado com o traseiro.
+sempre nivelado com o traseiro. **Stack e reach** são entradas editáveis
+(stack 0 = derivado do garfo A-C); o **chainstay** é a distância real
+BB → eixo (não a projeção horizontal) e um stack fixo recalcula o A-C
+efetivo do garfo para manter os eixos nivelados.
+
+O painel **Cotas do quadro** mostra as medidas de catálogo calculadas
+(stack, reach, ETT, ângulo do selim virtual, tubo superior real, wheelbase,
+front center, rear center, altura e queda do BB, trail, garfo A-C efetivo e
+standover). O painel **Verificações de montagem** aponta folgas de pneu
+contra os tubos centralizados e a coroa do garfo, toe overlap, orçamento do
+tubo de direção do garfo (caixa + espaçadores + avanço + tampa) e comprimento
+necessário do canote (exposição + inserção mínima). O painel **Padrões de
+montagem** registra movimento central, eixos dianteiro/traseiro, freio e
+caixa de direção.
+
+A janela pode **salvar e abrir projetos** (`.bicicad.json`) com geometria,
+medidas de bike fit e padrões de montagem; o arquivo é validado na leitura e
+campos desconhecidos são rejeitados.
 
 O seletor **Roda (ISO/ETRTO)** converte o tamanho do pneu em raio externo
 (`BSD/2 + largura do pneu`): 700C x 25 → 336 mm, 700C x 40 → 351 mm,
@@ -57,6 +74,12 @@ Adriano Leonardi / escola “Onde Pedalar”), também sugere:
 O manequim 2D simplificado aparece em verde no canvas e no SVG, junto com os
 marcadores azuis de selim e guidão. As sugestões são heurísticas de orientação
 e podem ser sobrescritas manualmente.
+
+A interface segue o visual de bancada técnica inspirado no *Kavenz Studio*
+(configurador da Kavenz): fundo cinza-claro, cartões brancos com filete fino,
+acento roxo, títulos condensados em caixa alta, valores em fonte monoespaçada
+e painéis de dados (cotas/verificações) ao lado do desenho. Tokens e folha de
+estilo ficam em `src/bicicad/gui/theme.py`.
 
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em
@@ -131,10 +154,19 @@ bicicad/
 │   ├── geometry.py                 # cálculo de nós e tubos do quadro
 │   ├── svg_export.py               # geração de arquivos SVG
 │   ├── main.py                     # ponto de entrada CLI (exemplo)
+│   ├── bikefit.py                  # bike fit clássico + manequim 2D
+│   ├── checks.py                   # folgas de pneu, toe overlap, orçamentos
+│   ├── standards.py                # padrões de montagem (BB, eixos, freio, caixa)
+│   ├── project.py                  # salvar/abrir projeto .bicicad.json
 │   ├── gui_app.py                  # launcher da GUI (+ --smoke-test)
 │   ├── gui/
-│   │   ├── main_window.py          # janela principal e menu exportar SVG
+│   │   ├── main_window.py          # janela principal, arquivo e exportação
 │   │   ├── parameters.py           # painel de parâmetros (spinboxes)
+│   │   ├── bikefit_panel.py        # painel de bike fit
+│   │   ├── standards_panel.py      # padrões de montagem
+│   │   ├── metrics_panel.py        # cotas calculadas
+│   │   ├── checks_panel.py         # verificações de montagem
+│   │   ├── theme.py                # tokens visuais e QSS (inspirado Kavenz)
 │   │   └── canvas.py               # canvas QGraphicsView do quadro
 │   └── kinematics/
 │       └── solver.py               # solver de cinemática (bike-kinematics, MIT)
@@ -146,7 +178,7 @@ bicicad/
 
 ## Próximos passos (pós-MVP)
 
-- Import/export DXF
-- Biblioteca de componentes (movimento central, direção, dropouts)
-- Mais parâmetros de geometria (stack, reach, trail, etc.)
+- Import/export DXF e PDF 1:1
+- Perfis de tubo, BOM e ângulos de miter
+- Overlay de bike fit e comparação entre quadros
 - Visualização 3D

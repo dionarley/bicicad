@@ -31,13 +31,16 @@ class FrameCanvas(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setInteractive(True)
+        self.setObjectName("frameCanvas")
+        self.setBackgroundBrush(QColor("#ffffff"))
 
-        self._pen = QPen(QColor("#1a1a2e"), 2)
+        self._pen = QPen(QColor("#212529"), 2)
         self._pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         self._pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 
-        self._dot_pen = QPen(QColor("#1a1a2e"), 1)
-        self._dot_brush = QColor("#1a1a2e")
+        self._wheel_pen = QPen(QColor("#5d6572"), 1.5)
+        self._dot_pen = QPen(QColor("#212529"), 1)
+        self._dot_brush = QColor("#212529")
 
         self._aux_pen = QPen(QColor(AXLE_LINE_COLOR), 1.5, Qt.PenStyle.DashLine)
         self._aux_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -121,7 +124,7 @@ class FrameCanvas(QGraphicsView):
                 2 * radius,
                 2 * radius,
             )
-            circle.setPen(self._pen)
+            circle.setPen(self._wheel_pen)
             circle.setBrush(Qt.BrushStyle.NoBrush)
             self._scene.addItem(circle)
             pts.extend(

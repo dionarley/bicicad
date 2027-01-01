@@ -1,4 +1,4 @@
-"""Janela principal do bicicad."""
+"""Janela principal do bicicad — bancada de trabalho inspirada no Kavenz Studio."""
 
 from __future__ import annotations
 
@@ -8,77 +8,188 @@ from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QSplitter,
     QVBoxLayout,
     QWidget,
 )
 
-from ..bikefit import FitResult, FitInput, compute_bike_fit
-from ..geometry import FrameParams, calculate_geometry
+from ..bikefit import FitInput, FitResult, compute_bike_fit
+from ..checks import check_build
+from ..geometry import FrameParams, calculate_geometry, geometry_metrics
+from ..project import Project, load_project, save_project
+from ..standards import FrameStandards
 from ..svg_export import SvgConfig, export_frame_svg
 from .bikefit_panel import BikeFitPanel
 from .canvas import FrameCanvas
+from .checks_panel import ChecksPanel
+from .metrics_panel import MetricsPanel
 from .parameters import ParametersPanel
+from .standards_panel import StandardsPanel
+from .theme import APP_STYLESHEET
 
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        self.setStyleSheet(APP_STYLESHEET)
 
         self.setWindowTitle("bicicad — CAD paramétrico para quadros de bicicleta")
-        self.resize(1200, 800)
+        self.resize(1320, 860)
 
         self._params = FrameParams()
         self._geom = calculate_geometry(self._params)
         self._fit: FitResult = compute_bike_fit(self._params, FitInput())
+        self._standards = FrameStandards()
 
         central = QWidget()
         self.setCentralWidget(central)
-        root = QHBoxLayout(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(18, 12, 18, 14)
+        root.setSpacing(12)
+
+        root.addWidget(self._build_header())
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
 
+        # --- Coluna esquerda: ficha de especificação (rolável) ---
         self._params_panel = ParametersPanel()
         self._params_panel.parameters_changed.connect(self._on_parameters_changed)
+
+        self._standards_panel = StandardsPanel()
+        self._standards_panel.standards_changed.connect(self._on_standards_changed)
+
+        self._bikefit_panel = BikeFitPanel()
+        self._bikefit_panel.fit_changed.connect(self._on_fit_changed)
 
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(10)
         left_layout.addWidget(self._params_panel)
-
-        self._bikefit_panel = BikeFitPanel()
-        self._bikefit_panel.fit_changed.connect(self._on_fit_changed)
+        left_layout.addWidget(self._standards_panel)
         left_layout.addWidget(self._bikefit_panel)
+        left_layout.addStretch()
 
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
         left_scroll.setWidget(left)
         left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        left_scroll.setMinimumWidth(450)
+
+        # --- Coluna direita: desenho técnico + folhas de dados ---
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(10)
+
+        drawing_header = QHBoxLayout()
+        drawing_title = QLabel("DESENHO TÉCNICO — VISTA LATERAL")
+        drawing_title.setProperty("role", "muted")
+        drawing_header.addWidget(drawing_title)
+        drawing_header.addStretch()
+        self._drawing_info = QLabel("")
+        self._drawing_info.setProperty("role", "muted")
+        drawing_header.addWidget(self._drawing_info)
+        right_layout.addLayout(drawing_header)
 
         self._canvas = FrameCanvas()
-        self._canvas.set_geometry(self._geom)
-        self._canvas.set_fit(self._fit)
+        self._canvas.setMinimumHeight(360)
+        right_layout.addWidget(self._canvas, stretch=3)
+
+        data_splitter = QSplitter(Qt.Orientation.Horizontal)
+        data_splitter.setChildrenCollapsible(False)
+        self._metrics_panel = MetricsPanel()
+        self._checks_panel = ChecksPanel()
+        data_splitter.addWidget(self._metrics_panel)
+        data_splitter.addWidget(self._checks_panel)
+        data_splitter.setStretchFactor(0, 1)
+        data_splitter.setStretchFactor(1, 1)
+        right_layout.addWidget(data_splitter, stretch=2)
 
         splitter.addWidget(left_scroll)
-        splitter.addWidget(self._canvas)
+        splitter.addWidget(right)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
+        splitter.setSizes([450, 870])
 
-        root.addWidget(splitter)
+        root.addWidget(splitter, stretch=1)
 
         self._create_menu()
+        self._apply_initial_state()
+
+    # ------------------------------------------------------------------ UI
+    def _build_header(self) -> QWidget:
+        header = QFrame()
+        header.setObjectName("headerBar")
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(2, 4, 2, 10)
+        layout.setSpacing(12)
+
+        titles = QVBoxLayout()
+        titles.setSpacing(0)
+        brand = QLabel(
+            "BICICAD <span style='color:#6930c3'>STUDIO</span>"
+        )
+        brand.setObjectName("brand")
+        brand.setTextFormat(Qt.TextFormat.RichText)
+        titles.addWidget(brand)
+        subtitle = QLabel(
+            "CAD paramétrico de quadros · geometria, bike fit e verificação de montagem"
+        )
+        subtitle.setObjectName("subtitle")
+        titles.addWidget(subtitle)
+        layout.addLayout(titles)
+        layout.addStretch()
+
+        self._status_label = QLabel("Pronto")
+        self._status_label.setObjectName("status")
+        self._status_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        layout.addWidget(self._status_label)
+
+        self._open_button = QPushButton("Abrir projeto")
+        self._open_button.setProperty("role", "secondary")
+        self._open_button.clicked.connect(self._open_project_dialog)
+        layout.addWidget(self._open_button)
+
+        self._save_button = QPushButton("Salvar projeto")
+        self._save_button.setProperty("role", "secondary")
+        self._save_button.clicked.connect(self._save_project_dialog)
+        layout.addWidget(self._save_button)
+
+        self._export_button = QPushButton("Exportar SVG")
+        self._export_button.clicked.connect(self._export_svg)
+        layout.addWidget(self._export_button)
+        return header
 
     def _create_menu(self) -> None:
         menu_bar = self.menuBar()
 
         file_menu = menu_bar.addMenu("&Arquivo")
 
+        open_action = QAction("&Abrir projeto...", self)
+        open_action.setShortcut(QKeySequence.StandardKey.Open)
+        open_action.triggered.connect(self._open_project_dialog)
+        file_menu.addAction(open_action)
+
+        save_action = QAction("&Salvar projeto como...", self)
+        save_action.setShortcut(QKeySequence.StandardKey.Save)
+        save_action.triggered.connect(self._save_project_dialog)
+        file_menu.addAction(save_action)
+
+        file_menu.addSeparator()
+
         export_action = QAction("&Exportar SVG...", self)
-        export_action.setShortcut(QKeySequence.StandardKey.Save)
+        export_action.setShortcut(QKeySequence("Ctrl+E"))
         export_action.triggered.connect(self._export_svg)
         file_menu.addAction(export_action)
 
@@ -94,38 +205,131 @@ class MainWindow(QMainWindow):
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
 
+    # ------------------------------------------------------------- state
+    def _apply_initial_state(self) -> None:
+        self._canvas.set_geometry(self._geom)
+        self._canvas.set_fit(self._fit)
+        self._metrics_panel.set_metrics(geometry_metrics(self._geom))
+        self._checks_panel.set_checks(check_build(self._geom, self._fit))
+        self._update_drawing_info()
+
+    def _update_drawing_info(self) -> None:
+        m = geometry_metrics(self._geom)
+        self._drawing_info.setText(
+            f"Reach {m.reach_mm:.0f} · Stack {m.stack_mm:.0f} · "
+            f"Wheelbase {m.wheelbase_mm:.0f} mm"
+        )
+
     def _on_parameters_changed(self, params: FrameParams) -> None:
         self._params = params
         self._geom = calculate_geometry(params)
         self._canvas.set_geometry(self._geom)
+        self._metrics_panel.set_metrics(geometry_metrics(self._geom))
+        self._update_drawing_info()
         self._bikefit_panel.set_frame_params(params)
+        self._update_checks()
 
     def _on_fit_changed(self, fit: FitResult) -> None:
         self._fit = fit
         self._canvas.set_fit(fit)
+        self._update_checks()
+
+    def _on_standards_changed(self, standards: FrameStandards) -> None:
+        self._standards = standards
+
+    def _update_checks(self) -> None:
+        if self._fit is None:
+            self._checks_panel.set_checks(None)
+            return
+        self._checks_panel.set_checks(check_build(self._geom, self._fit))
+
+    def _current_fit_input(self) -> FitInput:
+        return self._bikefit_panel.get_fit_input()
+
+    # ------------------------------------------------------------ project
+    def _default_dir(self) -> Path:
+        documents = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.DocumentsLocation
+        )
+        return Path(documents)
+
+    def save_project_to(self, path: str) -> None:
+        """Salva o estado atual em ``path`` (sem diálogo)."""
+        project = Project(
+            params=self._params,
+            fit=self._current_fit_input(),
+            standards=self._standards,
+        )
+        save_project(project, path)
+        self._status_label.setText(f"Projeto salvo: {Path(path).name}")
+
+    def load_project_from(self, path: str) -> None:
+        """Carrega um projeto de ``path`` e aplica aos painéis (sem diálogo)."""
+        project = load_project(path)
+        # Ordem: parâmetros primeiro (recalcula geometria/bike fit),
+        # depois medidas do bike fit e padrões de montagem.
+        self._params_panel.set_parameters(project.params)
+        self._bikefit_panel.set_fit_input(project.fit)
+        self._standards_panel.set_standards(project.standards)
+        self._standards = project.standards
+        self._status_label.setText(f"Projeto carregado: {Path(path).name}")
+
+    def _save_project_dialog(self) -> None:
+        default_path = self._default_dir() / "quadro.bicicad.json"
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Salvar projeto",
+            str(default_path),
+            "Projeto bicicad (*.bicicad.json *.json)",
+        )
+        if not path:
+            return
+        try:
+            self.save_project_to(path)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(
+                self,
+                "Erro ao salvar",
+                f"Não foi possível salvar o projeto:\n{exc}",
+            )
+
+    def _open_project_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Abrir projeto",
+            str(self._default_dir()),
+            "Projeto bicicad (*.bicicad.json *.json);;Todos os arquivos (*)",
+        )
+        if not path:
+            return
+        try:
+            self.load_project_from(path)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(
+                self,
+                "Erro ao abrir",
+                f"Não foi possível abrir o projeto:\n{exc}",
+            )
+
+    # --------------------------------------------------------------- SVG
+    def export_svg_to(self, path: str) -> None:
+        export_frame_svg(self._geom, path, SvgConfig(), fit=self._fit)
+        self._status_label.setText(f"SVG exportado: {Path(path).name}")
 
     def _export_svg(self) -> None:
         if self._geom is None:
             return
-
-        default_name = "frame_side.svg"
-        documents = QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.DocumentsLocation
-        )
-        default_path = Path(documents) / default_name
-
+        default_path = self._default_dir() / "frame_side.svg"
         path, _ = QFileDialog.getSaveFileName(
             self,
             "Exportar SVG",
             str(default_path),
             "Scalable Vector Graphics (*.svg)",
         )
-
         if not path:
             return
-
         try:
-            export_frame_svg(self._geom, path, SvgConfig(), fit=self._fit)
+            self.export_svg_to(path)
             QMessageBox.information(
                 self, "Exportação concluída", f"Arquivo salvo em:\n{path}"
             )
@@ -141,5 +345,5 @@ class MainWindow(QMainWindow):
             "bicicad — CAD paramétrico 2D para quadros de bicicleta\n\n"
             "Versão: 0.1.0 (MVP)\n"
             "Licença: MIT\n"
-            "Criado do zero, sem depender do rattleCAD.\n",
+            "Criado do zero, sem depender do rattleCAD.",
         )

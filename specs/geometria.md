@@ -47,8 +47,10 @@ combinações que geram geometria irreal são rejeitados (`ValueError`).
 | Ângulo da direção | `head_tube_angle_deg` | graus | 72.5 | 62.0–75.0 | Da horizontal; 90° = vertical |
 | Comprimento do tubo do selim | `seat_tube_length_mm` | mm | 520 | 400–620 | BB até topo do tubo do selim |
 | Comprimento do tubo de direção | `head_tube_length_mm` | mm | 120 | 90–220 | |
-| Escora / chainstay | `chainstay_length_mm` | mm | 410 | 320–480 | Horizontal BB → eixo traseiro |
-| Comprimento do garfo | `fork_length_mm` | mm | 390 | 320–560 | Coroa → eixo dianteiro, ao longo da direção |
+| Escora / chainstay | `chainstay_length_mm` | mm | 410 | 320–480 | Distância real BB → eixo traseiro (centro a centro) |
+| Reach | `reach_mm` | mm | 380 | 320–520 | Horizontal do BB ao topo do tubo de direção |
+| Stack | `stack_mm` | mm | 0 | 0–800 | Altura do topo da direção acima do BB; 0 = derivado do garfo. >0 recalcula o A-C efetivo |
+| Comprimento do garfo | `fork_length_mm` | mm | 390 | 320–560 | A-C: projeção coroa → eixo dianteiro ao longo da direção |
 | Offset do garfo | `fork_offset_mm` | mm | 50 | 30–80 | Avanço perpendicular do eixo (rake) |
 | Queda do BB | `bb_drop_mm` | mm | 70 | −40–85 | Quanto o BB fica abaixo da linha dos eixos; negativo = acima (BMX/20") |
 | Raio da roda | `wheel_radius_mm` | mm | 336 | 240–385 | Raio externo do pneu montado |
@@ -101,21 +103,25 @@ Com `αs = seat_tube_angle`, `αh = head_tube_angle`:
    - x = `-seat_tube_length * cos(αs)` (atrás do BB)
    - y = `seat_tube_length * sin(αs)`
 3. **Stack** (altura do topo do tubo de direção):
-   - `stack = bb_drop + (fork_length + head_tube_length) * sin(αh) - fork_offset * cos(αh)`
+   - se `stack_mm > 0`, usa o valor informado e deriva o A-C efetivo:
+     `fork_eff = (stack_mm - bb_drop + fork_offset * cos(αh)) / sin(αh) - head_tube_length`
+   - se `stack_mm = 0`, usa o A-C informado:
+     `stack = bb_drop + (fork_length + head_tube_length) * sin(αh) - fork_offset * cos(αh)`
 4. **Topo do tubo de direção (HT_top)**:
-   - x = `REACH_MM` (380 mm no MVP)
+   - x = `reach_mm`
    - y = `stack`
 5. **Base do tubo de direção (HT_base)**:
    - x = `HT_top.x + head_tube_length * cos(αh)`
    - y = `HT_top.y - head_tube_length * sin(αh)`
 6. **Eixo traseiro (rear_axle)**:
-   - x = `-chainstay_length`
+   - `cs_horizontal = sqrt(chainstay_length² - bb_drop²)` (chainstay é a distância real BB → eixo)
+   - x = `-cs_horizontal`
    - y = `bb_drop`
 7. **Coroa do garfo (fork_crown)** = HT_base
 8. **Fim do eixo do garfo (fork_axis_end)**: paralelo ao tubo de direção
-   (mesmo ângulo `αh`), com comprimento `fork_length`:
-   - x = `fork_crown.x + fork_length * cos(αh)`
-   - y = `fork_crown.y - fork_length * sin(αh)`
+   (mesmo ângulo `αh`), com comprimento `fork_eff` (A-C efetivo):
+   - x = `fork_crown.x + fork_eff * cos(αh)`
+   - y = `fork_crown.y - fork_eff * sin(αh)`
 9. **Offset do garfo (fork_offset)**: segmento perpendicular ao eixo de
    direção, aplicado no dropout, de comprimento `fork_offset`:
    - dx = `fork_offset * sin(αh)`
@@ -197,6 +203,77 @@ No canvas e no SVG:
 - manequim simplificado (quadril–joelho–tornozelo e quadril–ombro–guidão) em
   verde (`FIT_BODY_COLOR = "#2e7d32"`).
 
+## Cotas calculadas (`geometry_metrics`)
+
+`geometry_metrics(geom)` devolve `GeometryMetrics` com:
+
+- `stack_mm` (efetivo), `reach_mm`;
+- `ett_mm = reach + stack / tan(αs)` (top tube efetivo até o eixo do selim);
+- `seat_tube_angle_virtual_deg` (ângulo do selim que passaria pelo topo da direção);
+- `top_tube_length_mm` (distância real selim → topo da direção) e
+  `top_tube_angle_deg`;
+- `wheelbase_mm = front_axle.x - rear_axle.x`, `front_center_mm = front_axle.x`,
+  `rear_center_mm = chainstay_length_mm`;
+- `bb_height_mm = wheel_radius - bb_drop`, `bb_drop_mm`;
+- `trail_mm`, `fork_effective_length_mm` (A-C efetivo) e `standover_mm`
+  (altura do menor ponto entre topo do selim e topo da direção acima do solo).
+
+## Verificações de montagem (`bicicad.checks`)
+
+`check_build(geom, fit)` usa, por padrão, os valores do `FitInput` que gerou o
+`fit` (`fork_steerer_length_mm`, `headset_stack_mm`, `stem_clamp_height_mm`,
+`seatpost_min_insertion_mm`, `foot_length_mm`, `cleat_offset_mm`,
+`spacer_stack_mm`, `crank_length_mm`); todos podem ser sobrescritos por
+palavra-chave. Retorna `BuildChecks`:
+
+- **Folga lateral do pneu** (`tire_clearance_mm`): menor distância entre o
+  círculo do pneu dianteiro/traseiro e os tubos centralizados no plano
+  (raio de tubo estimado: selim 16, inferior 22, superior 16, direção 18 mm),
+  menos o raio do pneu. Mínimo 6 mm.
+- **Folga pneu–coroa do garfo** (`fork_crown_gap_mm`): `fork_crown.y −
+  (front_axle.y + wheel_radius)`. Mínimo 6 mm.
+- **Toe overlap** (`toe_overlap_mm`): ponta do pé no pedivela a 3h
+  (`crank + 0,35 × foot_length − cleat_offset`) além da borda traseira do
+  pneu dianteiro (`front_axle.x − wheel_radius`). Aviso acima de 25 mm.
+- **Orçamento do tubo de direção do garfo** (`steerer_required_mm` =
+  `head_tube_length + headset_stack + spacer_stack + stem_clamp_height + 5`;
+  `steerer_remaining_mm = fork_steerer_length − required`). Avisos: negativo
+  (curto), margem < 5 mm para tampa/corte ou sobra > 100 mm (será cortado).
+- **Canote** (`seatpost_min_length_mm = exposed_seatpost + min_insertion`):
+  avisa se o total necessário excede 400 mm (canote comum) ou se a inserção
+  mínima excede a profundidade útil do tubo do selim
+  (`seat_tube_length − 40`).
+- **Limitações 2D**: escoras, vigas traseiras e lâminas do garfo ficam fora
+  do plano do pneu em 3D; a folga lateral delas não é calculada.
+
+## Padrões de montagem (`bicicad.standards`)
+
+`FrameStandards` guarda as escolhas nominais (sem alterar a geometria):
+movimento central (`bsa68`, `bsa73`, `bb86`, `pf30`, `t47`), eixo traseiro
+(`qr135`, `thru142`, `boost148`, `superboost157`), eixo dianteiro (`qr100`,
+`thru100x12`, `thru100x15`, `boost110`), freio (`rim`, `disc_flat_140/160/180`,
+`disc_post_160/180`) e caixa de direção (`ec34_44`, `zs44_56`, `is42_52`,
+`is41_42`). `validate_standards` rejeita valores desconhecidos indicando o
+campo. Padrão: `bsa68`, `boost148`, `boost110`, `disc_flat_160`, `zs44_56`.
+
+## Projeto (`bicicad.project`)
+
+`Project(params, fit, standards)` é serializado em JSON
+(`version = 1`) por `save_project` / `load_project`. Na leitura, `params`,
+`fit` e `standards` são reconstruídos, validados e campos desconhecidos ou
+versão diferente são rejeitados com `ValueError`.
+
+## Interface (tema)
+
+`src/bicicad/gui/theme.py` define tokens e QSS inspirados no Kavenz Studio:
+fundo `#eef0f3`, cartões brancos `#ffffff` com filete `#d3d8df`, tinta
+`#212529`, texto secundário `#5d6572`, acento `#6930c3`, estados
+verde `#2f8a57` / âmbar `#b7791f` / vermelho `#c2412d`. Títulos de cartão em
+caixa alta condensada; valores numéricos em monoespaçada; cabeçalho com marca
+`BICICAD STUDIO`, status e ações (Abrir/Salvar projeto, Exportar SVG). O
+painel esquerdo rolável reúne geometria, padrões de montagem e bike fit; à
+direita ficam o desenho técnico e os cartões de cotas e verificações.
+
 ## Saída SVG
 
 - Camada: quadro (tubos, inclui lâmina do garfo e offset)
@@ -234,7 +311,7 @@ volta o combo para "Personalizado".
 | MTB | MTB XC 29 | 74,5 / 68,0 | 440 / 100 | 435 / 500 / 44 | 45 | 29 x 2.25 (368) |
 | MTB | MTB Trail 29 | 76,0 / 64,0 | 420 / 110 | 435 / 550 / 44 | 40 | 29 x 2.4 (372) |
 | MTB | MTB Enduro/DH 27.5 | 76,0 / 63,0 | 410 / 115 | 445 / 560 / 42 | 20 | 27.5 x 2.4 (353) |
-| Pista | Pista (track) | 74,5 / 73,5 | 540 / 120 | 390 / 370 / 45 | 55 | 700C x 23 (334) |
+| Pista | Pista (track) | 74,5 / 73,5 | 540 / 120 | 390 / 380 / 45 | 55 | 700C x 23 (334) |
 | BMX | BMX 20 | 73,0 / 74,0 | 400 / 110 | 340 / 330 / 32 | −36 | 20 x 2.0 (253,8) |
 | Urbana | Urbana / cidade | 70,0 / 70,0 | 520 / 160 | 450 / 400 / 50 | 65 | 700C x 35 (346) |
 | Dobrável | Dobrável 20 | 73,0 / 70,0 | 420 / 130 | 400 / 330 / 40 | −20 | 20 x 1.75 (247,5) |
@@ -253,7 +330,8 @@ Fontes dos valores típicos: Wikipedia "Bicycle and motorcycle geometry" e
 - **Gravel 700 x 40**: `seat 73,5° / head 71° / selim 540 / direção 150 /
   chainstay 430 / garfo 400 / offset 50 / drop 78 / roda 351`.
 - **Pista**: `seat 74,5° / head 73,5° / selim 540 / direção 120 /
-  chainstay 390 / garfo 370 / offset 45 / drop 55 / roda 334 (700C x 23)`.
+  chainstay 390 / garfo 380 / offset 45 / drop 55 / reach 390 / roda 334
+  (700C x 23)`.
 - **BMX 20 x 2.0**: `seat 73° / head 74° / selim 400 / direção 110 /
   chainstay 340 / garfo 330 / offset 32 / drop −36 / roda 253,8`.
 - **Dobrável/urbana 20 x 1,75**: `seat 73° / head 70° / selim 420 /

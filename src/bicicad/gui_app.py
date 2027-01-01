@@ -132,6 +132,50 @@ def _run_smoke_checks(window) -> None:
         and item.pen().color() == QColor(FIT_BODY_COLOR)
     ]
     assert len(body_lines) == 4
+
+    # Stack/reach editáveis + cotas e verificações de montagem.
+    assert "reach_mm" in panel.spins and "stack_mm" in panel.spins
+    panel.spins["reach_mm"].setValue(395.0)
+    assert abs(window._geom.head_tube_top.x - 395.0) < 1e-6
+    assert window._metrics_panel.value_text("reach_mm") == "395"
+    panel.spins["reach_mm"].setValue(380.0)
+    assert window._metrics_panel.value_text("reach_mm") == "380"
+    assert window._checks_panel.value_text("steerer_required_mm") != "—"
+    assert "Sem avisos" in window._checks_panel.status_label.text()
+
+    # Padrões de montagem.
+    std_panel = window._standards_panel
+    assert std_panel.combos["bb"].currentData() == "bsa68"
+    idx = std_panel.combos["bb"].findData("t47")
+    assert idx >= 0
+    std_panel.combos["bb"].setCurrentIndex(idx)
+    assert window._standards.bb == "t47"
+
+    # Salvar/abrir projeto em ida e volta.
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        proj_path = Path(tmp) / "smoke.bicicad.json"
+        panel.spins["head_tube_angle_deg"].setValue(71.0)
+        fit_panel.spins["rider_height_mm"].setValue(1850.0)
+        window.save_project_to(str(proj_path))
+        assert proj_path.exists()
+        # Altera tudo e recarrega o arquivo.
+        panel.spins["head_tube_angle_deg"].setValue(72.5)
+        fit_panel.spins["rider_height_mm"].setValue(1780.0)
+        std_panel.combos["bb"].setCurrentIndex(std_panel.combos["bb"].findData("bsa68"))
+        panel.spins["reach_mm"].setValue(380.0)
+        window.load_project_from(str(proj_path))
+        assert abs(window._params.head_tube_angle_deg - 71.0) < 1e-6
+        assert abs(window._bikefit_panel.get_fit_input().rider_height_mm - 1850.0) < 1e-6
+        assert window._standards.bb == "t47"
+        assert std_panel.combos["bb"].currentData() == "t47"
+        # Restaura o padrão para o smoke terminar no estado inicial.
+        window.load_project_from(str(proj_path))
+        panel.spins["head_tube_angle_deg"].setValue(72.5)
+        fit_panel.spins["rider_height_mm"].setValue(1780.0)
+        std_panel.combos["bb"].setCurrentIndex(std_panel.combos["bb"].findData("bsa68"))
     print("GUI_VALIDATION_OK")
 
 
@@ -155,6 +199,9 @@ def main(argv: list[str] | None = None) -> None:
     app.setApplicationName("bicicad")
     app.setOrganizationName("bicicad")
 
+    from .gui.theme import APP_STYLESHEET
+
+    app.setStyleSheet(APP_STYLESHEET)
     window = MainWindow()
 
     if args.smoke_test:

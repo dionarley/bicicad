@@ -327,3 +327,91 @@ def test_bikefit_painel_mostra_sugestoes_classicas_e_estilo(app) -> None:
         (fit.shoulder_x_mm, fit.shoulder_y_mm),
     ):
         assert rect.contains(x_mm, -y_mm)
+
+
+def test_paineis_de_cotas_verificacoes_e_padroes(app) -> None:
+    from bicicad.bikefit import FitInput, compute_bike_fit
+    from bicicad.checks import check_build
+    from bicicad.geometry import geometry_metrics
+    from bicicad.gui.checks_panel import ChecksPanel
+    from bicicad.gui.metrics_panel import MetricsPanel
+    from bicicad.gui.standards_panel import StandardsPanel
+    from bicicad.standards import FrameStandards
+
+    params = FrameParams(reach_mm=395.0, stack_mm=555.0)
+    geom = calculate_geometry(params)
+    fit = compute_bike_fit(params, FitInput())
+
+    metrics = MetricsPanel()
+    metrics.set_metrics(geometry_metrics(geom))
+    assert metrics.value_text("reach_mm") == "395"
+    assert metrics.value_text("stack_mm") == "555"
+
+    checks = ChecksPanel()
+    checks.set_checks(check_build(geom, fit))
+    assert checks.value_text("steerer_required_mm") != "—"
+    assert "Sem avisos" in checks.status_label.text()
+
+    panel = StandardsPanel()
+    assert panel.get_standards() == FrameStandards()
+    emitted = []
+    panel.standards_changed.connect(emitted.append)
+    idx = panel.combos["bb"].findData("t47")
+    assert idx >= 0
+    panel.combos["bb"].setCurrentIndex(idx)
+    assert panel.get_standards().bb == "t47"
+    assert emitted and emitted[-1].bb == "t47"
+    panel.set_standards(FrameStandards(bb="bsa73"))
+    assert panel.get_standards().bb == "bsa73"
+
+
+def test_janela_principal_salva_e_abre_projeto(app, tmp_path) -> None:
+    from bicicad.gui.main_window import MainWindow
+
+    window = MainWindow()
+    window._params_panel.spins["reach_mm"].setValue(392.0)
+    window._params_panel.spins["stack_mm"].setValue(548.0)
+    window._bikefit_panel.spins["rider_height_mm"].setValue(1860.0)
+    window._bikefit_panel.style_combo.setCurrentIndex(
+        window._bikefit_panel.style_combo.findData("power")
+    )
+    window._standards_panel.combos["brake"].setCurrentIndex(
+        window._standards_panel.combos["brake"].findData("disc_flat_180")
+    )
+
+    path = tmp_path / "projeto.bicicad.json"
+    window.save_project_to(str(path))
+    assert path.exists()
+
+    # Estado diferente e recarga.
+    window._params_panel.spins["reach_mm"].setValue(380.0)
+    window._params_panel.spins["stack_mm"].setValue(0.0)
+    window._bikefit_panel.spins["rider_height_mm"].setValue(1780.0)
+    window._bikefit_panel.style_combo.setCurrentIndex(
+        window._bikefit_panel.style_combo.findData("balanced")
+    )
+    window._standards_panel.combos["brake"].setCurrentIndex(
+        window._standards_panel.combos["brake"].findData("disc_flat_160")
+    )
+
+    window.load_project_from(str(path))
+    assert window._params.reach_mm == pytest.approx(392.0)
+    assert window._params.stack_mm == pytest.approx(548.0)
+    assert window._params_panel.spins["reach_mm"].value() == pytest.approx(392.0)
+    assert window._geom.head_tube_top.y == pytest.approx(548.0)
+    assert window._bikefit_panel.get_fit_input().rider_height_mm == pytest.approx(1860.0)
+    assert window._bikefit_panel.get_fit_input().riding_style == "power"
+    assert window._standards.brake == "disc_flat_180"
+    assert window._metrics_panel.value_text("reach_mm") == "392"
+    assert "carregado" in window._status_label.text()
+
+
+def test_janela_principal_exporta_svg_sem_dialogo(app, tmp_path) -> None:
+    from bicicad.gui.main_window import MainWindow
+
+    window = MainWindow()
+    out = tmp_path / "frame.svg"
+    window.export_svg_to(str(out))
+    assert out.exists()
+    assert "<svg" in out.read_text(encoding="utf-8")
+    assert "exportado" in window._status_label.text()
