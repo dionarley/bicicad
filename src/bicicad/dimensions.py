@@ -12,10 +12,10 @@ from dataclasses import dataclass
 
 from .geometry import FrameGeometry, Point, geometry_metrics
 
-DIM_COLOR = "#6930c3"
-DIM_TEXT_COLOR = "#4a2a85"
-GROUND_COLOR = "#8a94a3"
-EXT_LINE_COLOR = "#b6bdc8"
+DIM_COLOR = "#0f665e"
+DIM_TEXT_COLOR = "#0a4c46"
+GROUND_COLOR = "#8d938e"
+EXT_LINE_COLOR = "#c9c4b7"
 
 
 @dataclass(frozen=True)

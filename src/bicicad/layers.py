@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-HIGHLIGHT_COLOR = "#e8590c"
-DETAIL_COLOR = "#5d6572"
-DETAIL_FILL = "#f1f3f6"
+HIGHLIGHT_COLOR = "#c2410c"
+DETAIL_COLOR = "#5a6a70"
+DETAIL_FILL = "#efeae0"
 
 
 @dataclass(frozen=True)

@@ -98,11 +98,11 @@ O manequim 2D simplificado aparece em verde no canvas e no SVG, junto com os
 marcadores azuis de selim e guidão. As sugestões são heurísticas de orientação
 e podem ser sobrescritas manualmente.
 
-A interface segue o visual de bancada técnica inspirado no *Kavenz Studio*
-(configurador da Kavenz): fundo cinza-claro, cartões brancos com filete fino,
-acento roxo, títulos condensados em caixa alta, valores em fonte monoespaçada
-e painéis de dados (cotas/verificações) ao lado do desenho. Tokens e folha de
-estilo ficam em `src/bicicad/gui/theme.py`.
+A interface tem identidade visual própria: tema claro de papel técnico
+(fundo creme, cartões marfim, texto ardósia e acento verde-petróleo), títulos
+em serifa (Caladea), corpo em Carlito e valores em monoespaçada. Contraste
+WCAG 2.2 AA/AAA e foco visível nos controles. Tokens e folha de estilo ficam
+em `src/bicicad/gui/theme.py`.
 
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em
@@ -195,7 +195,7 @@ bicicad/
 │   │   ├── standards_panel.py      # padrões de montagem
 │   │   ├── metrics_panel.py        # cotas calculadas
 │   │   ├── checks_panel.py         # verificações de montagem
-│   │   ├── theme.py                # tokens visuais e QSS (inspirado Kavenz)
+│   │   ├── theme.py                # identidade visual, tokens e QSS
 │   │   └── canvas.py               # canvas QGraphicsView do quadro
 │   └── kinematics/
 │       └── solver.py               # solver de cinemática (bike-kinematics, MIT)

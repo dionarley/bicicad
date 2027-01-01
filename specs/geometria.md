@@ -265,14 +265,14 @@ versão diferente são rejeitados com `ValueError`.
 
 ## Interface (tema)
 
-`src/bicicad/gui/theme.py` define tokens e QSS inspirados no Kavenz Studio:
-fundo `#eef0f3`, cartões brancos `#ffffff` com filete `#d3d8df`, tinta
-`#212529`, texto secundário `#5d6572`, acento `#6930c3`, estados
-verde `#2f8a57` / âmbar `#b7791f` / vermelho `#c2412d`. Títulos de cartão em
-caixa alta condensada; valores numéricos em monoespaçada; cabeçalho com marca
-`BICICAD STUDIO`, status e ações (Abrir/Salvar projeto, Exportar SVG). O
-painel esquerdo rolável reúne geometria, padrões de montagem e bike fit; à
-direita ficam o desenho técnico e os cartões de cotas e verificações.
+`src/bicicad/gui/theme.py` define a identidade própria do bicicad: fundo
+creme `#f6f3ec`, cartões marfim `#fffdf8` com filete `#d5d0c3`, tinta
+`#1b2a2f`, texto secundário `#5a6a70`, acento verde-petróleo `#0f665e`
+(escuro `#0a4c46`), estados verde `#1f7a4d` / âmbar `#8a5a00` / vermelho
+`#b3261e`. Títulos em Caladea (serifa), corpo em Carlito, valores numéricos em
+monoespaçada; foco visível em campos e botões; marca `Bicicad CAD`. O painel
+esquerdo rolável reúne geometria, padrões de montagem e bike fit; à direita
+ficam o desenho técnico e os cartões de cotas e verificações.
 
 ## Cotas gráficas e desenho 2D (`bicicad.dimensions`)
 
@@ -285,7 +285,7 @@ direita ficam o desenho técnico e os cartões de cotas e verificações.
   eixo do tubo do selim) e `head_angle` na base do tubo de direção.
 - **Linha do solo** em `y = bb_drop - wheel_radius`, estendida além dos pneus.
 
-Cores: cotas `#6930c3`, texto `#4a2a85`, solo `#8a94a3`. O canvas desenha
+Cores: cotas `#0f665e`, texto `#0a4c46`, solo `#8d938e`. O canvas desenha
 tudo como itens `QGraphics*` e oferece zoom (`+`/`−`/`Ctrl`+roda), enquadrar
 (`0`) e alternar cotas (`D`, menu **Exibir**). A exportação SVG inclui as
 cotas por padrão e aceita `SvgConfig(show_dimensions=False)` para o desenho
@@ -302,7 +302,7 @@ limpo (sem textos, cotas e linha do solo).
 - `bicicad.details.build_details(geom, fit)` gera silhuetas de canote, selim,
   mesa/guidão, coroa/pedivela/pedal e dropouts/coroa do garfo.
 - `PARAM_HIGHLIGHTS` mapeia cada parâmetro do painel para tubos, cotas e/ou
-  arcos; o canvas acende esses itens em `HIGHLIGHT_COLOR = #e8590c` quando o
+  arcos; o canvas acende esses itens em `HIGHLIGHT_COLOR = #c2410c` quando o
   campo recebe foco (`ParametersPanel.parameter_focused`).
 
 ## Exportação 1:1 e comparação (P2)

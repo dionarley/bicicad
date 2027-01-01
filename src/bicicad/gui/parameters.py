@@ -100,7 +100,7 @@ class ParametersPanel(QWidget):
 
         self.error_label = QLabel("")
         self.error_label.setWordWrap(True)
-        self.error_label.setStyleSheet("color: #b00020;")
+        self.error_label.setProperty("role", "bad")
         self.error_label.setVisible(False)
         layout.addWidget(self.error_label)
 

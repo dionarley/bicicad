@@ -1,4 +1,4 @@
-"""Janela principal do bicicad — bancada de trabalho inspirada no Kavenz Studio."""
+"""Janela principal do bicicad — bancada de projeto de quadros."""
 
 from __future__ import annotations
 
@@ -154,13 +154,13 @@ class MainWindow(QMainWindow):
         titles = QVBoxLayout()
         titles.setSpacing(0)
         brand = QLabel(
-            "BICICAD <span style='color:#6930c3'>STUDIO</span>"
+            "Bicicad <span style='color:#0f665e'>CAD</span>"
         )
         brand.setObjectName("brand")
         brand.setTextFormat(Qt.TextFormat.RichText)
         titles.addWidget(brand)
         subtitle = QLabel(
-            "CAD paramétrico de quadros · geometria, bike fit e verificação de montagem"
+            "Projeto paramétrico de quadros · geometria, bike fit e verificação de montagem"
         )
         subtitle.setObjectName("subtitle")
         titles.addWidget(subtitle)

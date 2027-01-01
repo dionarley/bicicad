@@ -179,7 +179,7 @@ def render_frame_svg(
             x2, y2 = t(p2)
             lines.append(
                 f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
-                f'stroke="#9aa3af" stroke-width="2.4" '
+                f'stroke="#9a9588" stroke-width="2.4" '
                 f'stroke-dasharray="10 7" stroke-linecap="round" '
                 f'data-layer="ghost" />'
             )

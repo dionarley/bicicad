@@ -54,16 +54,16 @@ class FrameCanvas(QGraphicsView):
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setInteractive(True)
         self.setObjectName("frameCanvas")
-        self.setBackgroundBrush(QColor("#ffffff"))
+        self.setBackgroundBrush(QColor("#fffdf8"))
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
-        self._pen = QPen(QColor("#212529"), 2)
+        self._pen = QPen(QColor("#1b2a2f"), 2)
         self._pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         self._pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 
-        self._wheel_pen = QPen(QColor("#5d6572"), 1.5)
-        self._dot_pen = QPen(QColor("#212529"), 1)
-        self._dot_brush = QColor("#212529")
+        self._wheel_pen = QPen(QColor("#5a6a70"), 1.5)
+        self._dot_pen = QPen(QColor("#1b2a2f"), 1)
+        self._dot_brush = QColor("#1b2a2f")
 
         self._aux_pen = QPen(QColor(AXLE_LINE_COLOR), 1.5, Qt.PenStyle.DashLine)
         self._aux_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -87,7 +87,7 @@ class FrameCanvas(QGraphicsView):
         self._detail_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self._detail_brush = QColor(DETAIL_FILL)
 
-        self._ghost_pen = QPen(QColor("#9aa3af"), 2.4, Qt.PenStyle.DashLine)
+        self._ghost_pen = QPen(QColor("#9a9588"), 2.4, Qt.PenStyle.DashLine)
         self._ghost_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 
         self._highlight_pen = QPen(QColor(HIGHLIGHT_COLOR), 2.4)
@@ -276,7 +276,7 @@ class FrameCanvas(QGraphicsView):
                 self._add(outer, "frame", highlighted=hl)
 
                 inner_pen = QPen(
-                    QColor("#ffffff"),
+                    QColor("#fffdf8"),
                     max(1.0, width_mm - 3.0),
                 )
                 inner_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
