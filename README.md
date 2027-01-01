@@ -27,7 +27,9 @@ O seletor **Roda (ISO/ETRTO)** converte o tamanho do pneu em raio externo
 24 x 1.95 → 303 mm, 20 x 1.75 → 247,5 mm, 20 x 2.0 → 253,8 mm.
 Fontes: Wikipedia *Bicycle and motorcycle geometry* / *Bicycle frame* e
 Sheldon Brown *Tire Sizing* (ISO/ETRTO). O ângulo do tubo do selim é medido
-da horizontal, com o topo recuando em direção à roda traseira.
+da horizontal, com o topo recuando em direção à roda traseira. O garfo é
+desenhado paralelo ao tubo de direção (mesmo ângulo); o offset do garfo fica
+como um segmento perpendicular no fim da lâmina, junto ao eixo dianteiro.
 
 Inclui o solver de cinemática de suspensão do projeto
 [bike-kinematics](https://github.com/dionarley/bike-kinematics) (MIT) em

@@ -213,6 +213,7 @@ class FrameGeometry:
     rear_axle: Point
     front_axle: Point
     fork_crown: Point
+    fork_axis_end: Point
     params: FrameParams
 
 
@@ -330,14 +331,17 @@ def calculate_geometry(params: FrameParams) -> FrameGeometry:
     # 6. Coroa do garfo (base do tubo de direção)
     fork_crown = Point(head_tube_base.x, head_tube_base.y)
 
-    # 7. Eixo dianteiro: desce ao longo do eixo de direção + offset perpendicular
+    # 7. Garfo: paralelo ao eixo de direção (mesmo ângulo do tubo de direção)
+    fork_axis_end = Point(
+        fork_crown.x + params.fork_length_mm * math.cos(ht_angle),
+        fork_crown.y - params.fork_length_mm * math.sin(ht_angle),
+    )
+
+    # 8. Eixo dianteiro: offset (rake) perpendicular ao eixo de direção,
+    #    aplicado no fim do garfo (dropout), não inclinando a lâmina.
     front_axle = Point(
-        fork_crown.x
-        + params.fork_length_mm * math.cos(ht_angle)
-        + params.fork_offset_mm * math.sin(ht_angle),
-        fork_crown.y
-        - params.fork_length_mm * math.sin(ht_angle)
-        + params.fork_offset_mm * math.cos(ht_angle),
+        fork_axis_end.x + params.fork_offset_mm * math.sin(ht_angle),
+        fork_axis_end.y + params.fork_offset_mm * math.cos(ht_angle),
     )
 
     return FrameGeometry(
@@ -348,6 +352,7 @@ def calculate_geometry(params: FrameParams) -> FrameGeometry:
         rear_axle=rear_axle,
         front_axle=front_axle,
         fork_crown=fork_crown,
+        fork_axis_end=fork_axis_end,
         params=params,
     )
 
@@ -361,5 +366,6 @@ def segments(geom: FrameGeometry) -> Dict[str, tuple[Point, Point]]:
         "down_tube": (geom.head_tube_base, geom.bb),
         "chainstay": (geom.bb, geom.rear_axle),
         "seat_stay": (geom.seat_tube_top, geom.rear_axle),
-        "fork": (geom.fork_crown, geom.front_axle),
+        "fork": (geom.fork_crown, geom.fork_axis_end),
+        "fork_offset": (geom.fork_axis_end, geom.front_axle),
     }

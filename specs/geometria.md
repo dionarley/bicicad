@@ -84,6 +84,9 @@ seletor com esses presets. `raio = BSD/2 + largura`.
 - **Altura do BB** (`wheel_radius - bb_drop`) entre 220 e 340 mm.
   Em rodas 20" o BB pode ficar acima da linha dos eixos (`bb_drop < 0`),
   como em BMX e dobráveis.
+- **Garfo paralelo à direção**: a lâmina do garfo (`fork`) tem exatamente o
+  ângulo do tubo de direção (`head_tube_angle`); o offset (`fork_offset`) é
+  perpendicular e aplicado no fim do garfo, sem inclinar a lâmina.
 - **Eixos nivelados**: o stack é derivado para que o eixo dianteiro fique
   exatamente em `Y = bb_drop`, igual ao eixo traseiro.
 - O canvas e o SVG enquadram o quadro **e as duas rodas** (o canvas refaz o
@@ -109,9 +112,16 @@ Com `αs = seat_tube_angle`, `αh = head_tube_angle`:
    - x = `-chainstay_length`
    - y = `bb_drop`
 7. **Coroa do garfo (fork_crown)** = HT_base
-8. **Eixo dianteiro (front_axle)**:
-   - x = `fork_crown.x + fork_length * cos(αh) + fork_offset * sin(αh)`
-   - y = `fork_crown.y - fork_length * sin(αh) + fork_offset * cos(αh)` = `bb_drop`
+8. **Fim do eixo do garfo (fork_axis_end)**: paralelo ao tubo de direção
+   (mesmo ângulo `αh`), com comprimento `fork_length`:
+   - x = `fork_crown.x + fork_length * cos(αh)`
+   - y = `fork_crown.y - fork_length * sin(αh)`
+9. **Offset do garfo (fork_offset)**: segmento perpendicular ao eixo de
+   direção, aplicado no dropout, de comprimento `fork_offset`:
+   - dx = `fork_offset * sin(αh)`
+   - dy = `fork_offset * cos(αh)`
+10. **Eixo dianteiro (front_axle)** = `fork_axis_end + (dx, dy)`:
+   - y = `bb_drop` (eixos sempre nivelados)
 
 ## Saída SVG
 

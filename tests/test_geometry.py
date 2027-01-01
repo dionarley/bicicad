@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
 from bicicad.geometry import FrameParams, calculate_geometry, segments
 
 
@@ -84,12 +86,12 @@ def test_trail_padrao_realista() -> None:
 
 
 def test_todos_segmentos_presentes() -> None:
-    """Todos os 7 segmentos do quadro devem existir."""
+    """Todos os segmentos do quadro, incluindo o offset do garfo, devem existir."""
     geom = calculate_geometry(FrameParams())
     segs = segments(geom)
     expected = {
         "seat_tube", "top_tube", "head_tube", "down_tube",
-        "chainstay", "seat_stay", "fork",
+        "chainstay", "seat_stay", "fork", "fork_offset",
     }
     assert set(segs.keys()) == expected
 
@@ -103,7 +105,8 @@ def test_segmentos_tem_pontos_validos() -> None:
         assert isinstance(p1.x, float) and isinstance(p1.y, float)
         assert isinstance(p2.x, float) and isinstance(p2.y, float)
         length = math.hypot(p2.x - p1.x, p2.y - p1.y)
-        assert length > 50.0, f"Segmento {name} curto demais: {length}"
+        min_len = 20.0 if name == "fork_offset" else 50.0
+        assert length > min_len, f"Segmento {name} curto demais: {length}"
 
 
 def test_mudar_parametros_altera_geometria() -> None:
@@ -124,3 +127,46 @@ def test_fork_offset_move_eixo_dianteiro() -> None:
     assert g2.front_axle.x > g1.front_axle.x
     # O eixo continua na altura das rodas
     assert abs(g2.front_axle.y - 70.0) < 1e-6
+
+
+def test_garfo_paralelo_ao_tubo_de_direcao() -> None:
+    """O garfo (coroa → fim do eixo de direção) deve ser paralelo à direção.
+
+    O offset (rake) fica no dropout, perpendicular ao eixo de direção, e não
+    inclina o garfo em relação ao tubo de direção.
+    """
+    for head_angle, offset in [(72.5, 50.0), (64.0, 44.0), (74.0, 32.0), (70.0, 80.0)]:
+        params = FrameParams(
+            head_tube_angle_deg=head_angle,
+            fork_offset_mm=offset,
+            fork_length_mm=390.0,
+        )
+        geom = calculate_geometry(params)
+        segs = segments(geom)
+        crown, axis_end = segs["fork"]
+        ht_top, ht_base = segs["head_tube"]
+        ang = math.radians(params.head_tube_angle_deg)
+
+        # O garfo coincide com o eixo de direção (crown = HT_base).
+        assert crown.x == ht_base.x and crown.y == ht_base.y
+
+        # Direção do garfo = direção do tubo de direção = head_tube_angle.
+        fork_len = math.hypot(axis_end.x - crown.x, axis_end.y - crown.y)
+        ht_len = math.hypot(ht_base.x - ht_top.x, ht_base.y - ht_top.y)
+        assert fork_len == pytest.approx(params.fork_length_mm)
+        assert ht_len == pytest.approx(params.head_tube_length_mm)
+        assert (axis_end.x - crown.x) / fork_len == pytest.approx(math.cos(ang))
+        assert (axis_end.y - crown.y) / fork_len == pytest.approx(-math.sin(ang))
+        assert (ht_base.x - ht_top.x) / ht_len == pytest.approx(math.cos(ang))
+        assert (ht_base.y - ht_top.y) / ht_len == pytest.approx(-math.sin(ang))
+
+        # Offset perpendicular no fim do garfo, ligando ao eixo dianteiro.
+        foot, axle = segs["fork_offset"]
+        assert foot == axis_end
+        assert axle == geom.front_axle
+        ox, oy = axle.x - foot.x, axle.y - foot.y
+        assert math.hypot(ox, oy) == pytest.approx(params.fork_offset_mm)
+        dot = ox * math.cos(ang) + oy * (-math.sin(ang))
+        assert dot == pytest.approx(0.0, abs=1e-9)
+        assert ox > 0  # offset avança o eixo dianteiro
+        assert geom.fork_axis_end == axis_end
