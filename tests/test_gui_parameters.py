@@ -505,3 +505,47 @@ def test_canvas_camadas_perfis_detalhes_e_destaque(app) -> None:
     # Destaque some ao focar um parâmetro sem geometria mapeada? (limpa no clear)
     canvas.set_highlight(None)
     assert canvas.highlighted_attribute is None
+
+
+def test_janela_exporta_pdf_dxf_limpo_e_compara_quadro(app, tmp_path) -> None:
+    from bicicad.geometry import FrameParams
+    from bicicad.gui.main_window import MainWindow
+
+    window = MainWindow()
+    svg = tmp_path / "tech.svg"
+    clean = tmp_path / "clean.svg"
+    pdf = tmp_path / "frame.pdf"
+    dxf = tmp_path / "frame.dxf"
+    window.export_svg_to(str(svg))
+    window.export_svg_to(str(clean), clean=True)
+    window.export_pdf_to(str(pdf))
+    window.export_dxf_to(str(dxf))
+
+    assert "<text" in svg.read_text(encoding="utf-8")
+    assert "<text" not in clean.read_text(encoding="utf-8")
+    assert pdf.read_bytes().startswith(b"%PDF-1.4")
+    dxf_text = dxf.read_text(encoding="utf-8")
+    assert "AC1009" in dxf_text and "CIRCLE" in dxf_text and "DIMENSIONS" in dxf_text
+    assert "PDF" in window._status_label.text() or "DXF" in window._status_label.text()
+
+    # Comparação com outro quadro: fantasma no canvas + linhas de diferença.
+    window.set_ghost_params(FrameParams(reach_mm=395.0), source="teste")
+    assert window._ghost_geom is not None
+    rows = {r.key: r for r in window._comparison_rows}
+    assert rows["reach_mm"].delta == pytest.approx(15.0)
+    assert any(it.data(0) == "ghost" for it in window._canvas.scene().items())
+    # Exportar com fantasma inclui a camada ghost.
+    ghost_svg = tmp_path / "ghost.svg"
+    window.export_svg_to(str(ghost_svg))
+    assert 'data-layer="ghost"' in ghost_svg.read_text(encoding="utf-8")
+    # Comparação via arquivo de projeto salvo.
+    path = tmp_path / "outro.bicicad.json"
+    window.save_project_to(str(path))
+    window.clear_comparison()
+    assert window._ghost_geom is None
+    assert not any(it.data(0) == "ghost" for it in window._canvas.scene().items())
+    window.compare_with_project(str(path))
+    assert window._ghost_geom is not None
+    assert len(window._comparison_rows) == 14
+    window.clear_comparison()
+    assert window._status_label.text() == "Comparação removida"

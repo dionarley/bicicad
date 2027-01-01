@@ -7,6 +7,8 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -16,14 +18,24 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from ..bikefit import FitInput, FitResult, compute_bike_fit
 from ..checks import check_build
-from ..geometry import FrameParams, calculate_geometry, geometry_metrics
+from ..comparison import DiffRow, compare_frames
+from ..dxf_export import export_frame_dxf
+from ..geometry import (
+    FrameGeometry,
+    FrameParams,
+    calculate_geometry,
+    geometry_metrics,
+)
 from ..layers import Layers
+from ..pdf_export import export_frame_pdf
 from ..project import Project, load_project, save_project
 from ..standards import FrameStandards
 from ..svg_export import SvgConfig, export_frame_svg
@@ -48,6 +60,10 @@ class MainWindow(QMainWindow):
         self._geom = calculate_geometry(self._params)
         self._fit: FitResult = compute_bike_fit(self._params, FitInput())
         self._standards = FrameStandards()
+        self._ghost_params: FrameParams | None = None
+        self._ghost_geom: FrameGeometry | None = None
+        self._comparison_rows: list[DiffRow] = []
+        self._comparison_name: str = ""
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -190,10 +206,24 @@ class MainWindow(QMainWindow):
 
         file_menu.addSeparator()
 
-        export_action = QAction("&Exportar SVG...", self)
+        export_action = QAction("Exportar SVG &técnico...", self)
         export_action.setShortcut(QKeySequence("Ctrl+E"))
-        export_action.triggered.connect(self._export_svg)
+        export_action.triggered.connect(lambda: self._export_svg(clean=False))
         file_menu.addAction(export_action)
+
+        export_clean_action = QAction("Exportar SVG &limpo...", self)
+        export_clean_action.triggered.connect(lambda: self._export_svg(clean=True))
+        file_menu.addAction(export_clean_action)
+
+        export_pdf_action = QAction("Exportar &PDF 1:1...", self)
+        export_pdf_action.setShortcut(QKeySequence("Ctrl+P"))
+        export_pdf_action.triggered.connect(self._export_pdf)
+        file_menu.addAction(export_pdf_action)
+
+        export_dxf_action = QAction("Exportar &DXF 1:1...", self)
+        export_dxf_action.setShortcut(QKeySequence("Ctrl+D"))
+        export_dxf_action.triggered.connect(self._export_dxf)
+        file_menu.addAction(export_dxf_action)
 
         file_menu.addSeparator()
 
@@ -245,6 +275,16 @@ class MainWindow(QMainWindow):
             layers_menu.addAction(action)
             self._layer_actions[key] = action
 
+        view_menu.addSeparator()
+
+        compare_action = QAction("&Comparar com projeto...", self)
+        compare_action.triggered.connect(self._compare_project_dialog)
+        view_menu.addAction(compare_action)
+
+        redraw_ghost = QAction("&Limpar comparação", self)
+        redraw_ghost.triggered.connect(self.clear_comparison)
+        view_menu.addAction(redraw_ghost)
+
         help_menu = menu_bar.addMenu("&Ajuda")
         about_action = QAction("&Sobre", self)
         about_action.triggered.connect(self._show_about)
@@ -287,6 +327,8 @@ class MainWindow(QMainWindow):
         self._update_drawing_info()
         self._bikefit_panel.set_frame_params(params)
         self._update_checks()
+        if self._ghost_params is not None:
+            self._comparison_rows = compare_frames(params, self._ghost_params)
 
     def _on_fit_changed(self, fit: FitResult) -> None:
         self._fit = fit
@@ -371,30 +413,194 @@ class MainWindow(QMainWindow):
             )
 
     # --------------------------------------------------------------- SVG
-    def export_svg_to(self, path: str) -> None:
-        export_frame_svg(self._geom, path, SvgConfig(), fit=self._fit)
-        self._status_label.setText(f"SVG exportado: {Path(path).name}")
+    def _svg_config(self, clean: bool = False) -> SvgConfig:
+        if not clean:
+            return SvgConfig()
+        return SvgConfig(
+            show_dimensions=False,
+            layers=Layers(
+                frame=True,
+                wheels=True,
+                details=False,
+                bikefit=False,
+                dimensions=False,
+                aux_line=False,
+                ground=False,
+            ),
+        )
 
-    def _export_svg(self) -> None:
+    # ------------------------------------------------------ comparison
+    def set_ghost_params(
+        self, params: FrameParams, source: str = "projeto"
+    ) -> None:
+        """Sobrepõe um quadro fantasma e calcula a tabela de diferenças."""
+        ghost = calculate_geometry(params)
+        self._ghost_params = params
+        self._ghost_geom = ghost
+        self._comparison_name = source
+        self._comparison_rows = compare_frames(self._params, params)
+        self._canvas.set_ghost_geometry(ghost)
+        self._status_label.setText(f"Comparando com {source}")
+
+    def clear_comparison(self) -> None:
+        self._ghost_params = None
+        self._ghost_geom = None
+        self._comparison_rows = []
+        self._comparison_name = ""
+        self._canvas.set_ghost_geometry(None)
+        self._status_label.setText("Comparação removida")
+
+    def compare_with_project(self, path: str) -> Project:
+        project = load_project(path)
+        self.set_ghost_params(project.params, source=Path(path).name)
+        return project
+
+    def _compare_project_dialog(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Comparar com projeto",
+            str(self._default_dir()),
+            "Projeto bicicad (*.bicicad.json *.json);;Todos os arquivos (*)",
+        )
+        if not path:
+            return
+        try:
+            self.compare_with_project(path)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(
+                self,
+                "Erro ao comparar",
+                f"Não foi possível carregar o projeto:\n{exc}",
+            )
+            return
+        self._show_comparison_dialog()
+
+    def _show_comparison_dialog(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(
+            f"Comparação — atual × {self._comparison_name}"
+        )
+        layout = QVBoxLayout(dialog)
+        table = QTableWidget(len(self._comparison_rows), 5, dialog)
+        table.setHorizontalHeaderLabels(
+            ["Cota", "Atual", "Comparado", "Diferença", "Unidade"]
+        )
+        for row, diff in enumerate(self._comparison_rows):
+            values = (
+                diff.label,
+                f"{diff.base:.1f}",
+                f"{diff.other:.1f}",
+                f"{diff.delta:+.1f}",
+                diff.unit,
+            )
+            for col, value in enumerate(values):
+                table.setItem(row, col, QTableWidgetItem(value))
+        table.resizeColumnsToContents()
+        layout.addWidget(table)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
+
+    # --------------------------------------------------------------- exports
+    def export_svg_to(self, path: str, clean: bool = False) -> None:
+        export_frame_svg(
+            self._geom,
+            path,
+            self._svg_config(clean),
+            fit=self._fit,
+            ghost=self._ghost_geom,
+        )
+        kind = "SVG limpo" if clean else "SVG técnico"
+        self._status_label.setText(f"{kind} exportado: {Path(path).name}")
+
+    def export_pdf_to(self, path: str, clean: bool = False) -> None:
+        export_frame_pdf(
+            self._geom,
+            path,
+            self._svg_config(clean),
+            fit=self._fit,
+            ghost=self._ghost_geom,
+        )
+        kind = "PDF limpo" if clean else "PDF técnico 1:1"
+        self._status_label.setText(f"{kind} exportado: {Path(path).name}")
+
+    def export_dxf_to(self, path: str, clean: bool = False) -> None:
+        layers = self._svg_config(clean).layers
+        export_frame_dxf(
+            self._geom,
+            path,
+            fit=self._fit,
+            layers=layers,
+            ghost=self._ghost_geom,
+        )
+        self._status_label.setText(f"DXF 1:1 exportado: {Path(path).name}")
+
+    def _export_svg(self, clean: bool = False) -> None:
         if self._geom is None:
             return
-        default_path = self._default_dir() / "frame_side.svg"
+        default_name = "frame_clean.svg" if clean else "frame_side.svg"
+        default_path = self._default_dir() / default_name
         path, _ = QFileDialog.getSaveFileName(
             self,
-            "Exportar SVG",
+            "Exportar SVG limpo" if clean else "Exportar SVG técnico",
             str(default_path),
             "Scalable Vector Graphics (*.svg)",
         )
         if not path:
             return
         try:
-            self.export_svg_to(path)
+            self.export_svg_to(path, clean=clean)
             QMessageBox.information(
                 self, "Exportação concluída", f"Arquivo salvo em:\n{path}"
             )
         except Exception as exc:  # noqa: BLE001
             QMessageBox.critical(
                 self, "Erro ao exportar", f"Não foi possível salvar o SVG:\n{exc}"
+            )
+
+    def _export_pdf(self) -> None:
+        if self._geom is None:
+            return
+        default_path = self._default_dir() / "frame_1to1.pdf"
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar PDF 1:1",
+            str(default_path),
+            "Documento PDF (*.pdf)",
+        )
+        if not path:
+            return
+        try:
+            self.export_pdf_to(path)
+            QMessageBox.information(
+                self, "Exportação concluída", f"Arquivo salvo em:\n{path}"
+            )
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(
+                self, "Erro ao exportar", f"Não foi possível salvar o PDF:\n{exc}"
+            )
+
+    def _export_dxf(self) -> None:
+        if self._geom is None:
+            return
+        default_path = self._default_dir() / "frame_1to1.dxf"
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar DXF 1:1",
+            str(default_path),
+            "AutoCAD DXF (*.dxf)",
+        )
+        if not path:
+            return
+        try:
+            self.export_dxf_to(path)
+            QMessageBox.information(
+                self, "Exportação concluída", f"Arquivo salvo em:\n{path}"
+            )
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.critical(
+                self, "Erro ao exportar", f"Não foi possível salvar o DXF:\n{exc}"
             )
 
     def _show_about(self) -> None:

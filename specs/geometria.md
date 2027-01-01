@@ -305,6 +305,27 @@ limpo (sem textos, cotas e linha do solo).
   arcos; o canvas acende esses itens em `HIGHLIGHT_COLOR = #e8590c` quando o
   campo recebe foco (`ParametersPanel.parameter_focused`).
 
+## Exportação 1:1 e comparação (P2)
+
+- **SVG técnico** (padrão) inclui cotas, solo, bike fit, linha auxiliar,
+  detalhes e camadas; **SVG limpo** (`SvgConfig(show_dimensions=False,
+  layers=Layers(...))`) mostra só quadro/rodas/perfis.
+- **PDF 1:1** (`bicicad.pdf_export`): PDF 1.4 vetorial cuja página tem o
+  tamanho físico de `SvgConfig.width_mm × height_mm` (MediaBox em pontos =
+  mm × 72/25,4). Linhas, círculos/polígonos (Bézier), arcos e textos
+  (Helvetica/WinAnsi, acentos latinos) vêm das mesmas primitivas do SVG.
+- **DXF 1:1** (`bicicad.dxf_export`): R12 ASCII, `$INSUNITS = 4` (mm),
+  coordenadas reais do modelo com origem no BB e Y para cima. Camadas DXF:
+  `FRAME` (linhas de centro), `FRAME_OUTLINE` (contorno dos tubos pela
+  espessura), `WHEELS`, `DETAILS`, `BIKE_FIT`, `DIMENSIONS` (linhas + textos),
+  `AUX_LINE`, `GROUND` e `GHOST`.
+- **Comparação** (`bicicad.comparison.compare_frames`): compara stack, reach,
+  ETT, ângulo virtual, tubo superior real/ângulo, wheelbase, front/rear
+  center, altura/queda do BB, trail, garfo A-C efetivo e standover; devolve
+  `DiffRow(label, base, other, delta, unit)`. Na GUI, `set_ghost_params` /
+  `compare_with_project` desenham o quadro comparado tracejado
+  (`data-layer="ghost"` / camada `ghost` no canvas) e preenchem a tabela.
+
 ## Saída SVG
 
 - Camada: quadro (tubos, inclui lâmina do garfo e offset)

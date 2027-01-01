@@ -176,6 +176,27 @@ def _run_smoke_checks(window) -> None:
         panel.spins["head_tube_angle_deg"].setValue(72.5)
         fit_panel.spins["rider_height_mm"].setValue(1780.0)
         std_panel.combos["bb"].setCurrentIndex(std_panel.combos["bb"].findData("bsa68"))
+
+        # Exportações P2: SVG técnico/limpo, PDF 1:1, DXF 1:1 e comparação.
+        svg = Path(tmp) / "tech.svg"
+        clean = Path(tmp) / "clean.svg"
+        pdf = Path(tmp) / "frame.pdf"
+        dxf = Path(tmp) / "frame.dxf"
+        window.export_svg_to(str(svg))
+        window.export_svg_to(str(clean), clean=True)
+        window.export_pdf_to(str(pdf))
+        window.export_dxf_to(str(dxf))
+        assert "<svg" in svg.read_text(encoding="utf-8")
+        assert "<text" in svg.read_text(encoding="utf-8")
+        assert "<text" not in clean.read_text(encoding="utf-8")
+        assert pdf.read_bytes().startswith(b"%PDF-1.4")
+        assert "AC1009" in dxf.read_text(encoding="utf-8")
+        window.compare_with_project(str(proj_path))
+        assert window._ghost_geom is not None
+        assert len(window._comparison_rows) == 14
+        assert any(it.data(0) == "ghost" for it in window._canvas.scene().items())
+        window.clear_comparison()
+        assert window._ghost_geom is None
     print("GUI_VALIDATION_OK")
 
 

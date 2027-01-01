@@ -59,13 +59,13 @@ def _transform(
     return x, y
 
 
-def export_frame_svg(
+def render_frame_svg(
     geom: FrameGeometry,
-    path: str,
     cfg: SvgConfig | None = None,
     fit: FitResult | None = None,
-) -> None:
-    """Gera um arquivo SVG com o desenho lateral do quadro."""
+    ghost: FrameGeometry | None = None,
+) -> str:
+    """Monta o conteúdo SVG do desenho lateral como string."""
 
     if cfg is None:
         cfg = SvgConfig()
@@ -126,6 +126,9 @@ def export_frame_svg(
             )
     if show_ground:
         all_points.extend(dims.ground)
+    if ghost is not None:
+        for p1, p2 in segments(ghost).values():
+            all_points.extend([p1, p2])
 
     if not all_points:
         all_points.extend([geom.bb, geom.rear_axle, geom.front_axle])
@@ -168,6 +171,18 @@ def export_frame_svg(
 
     def t(p: Point) -> tuple[float, float]:
         return _transform(p, min_x, min_y, scale, scale, cfg)
+
+    # Quadro fantasma (modo comparação): tracejado cinza, alinhado pelo BB.
+    if ghost is not None:
+        for p1, p2 in segments(ghost).values():
+            x1, y1 = t(p1)
+            x2, y2 = t(p2)
+            lines.append(
+                f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
+                f'stroke="#9aa3af" stroke-width="2.4" '
+                f'stroke-dasharray="10 7" stroke-linecap="round" '
+                f'data-layer="ghost" />'
+            )
 
     # Linha imaginária paralela à direção/garfo passando pelo eixo dianteiro
     if layers.aux_line:
@@ -373,6 +388,17 @@ def export_frame_svg(
             )
 
     lines.append('</svg>')
+    return "\n".join(lines) + "\n"
 
+
+def export_frame_svg(
+    geom: FrameGeometry,
+    path: str,
+    cfg: SvgConfig | None = None,
+    fit: FitResult | None = None,
+    ghost: FrameGeometry | None = None,
+) -> None:
+    """Gera um arquivo SVG com o desenho lateral do quadro."""
+    content = render_frame_svg(geom, cfg, fit, ghost)
     with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write(content)

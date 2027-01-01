@@ -46,6 +46,13 @@ auxiliar tracejada). No canvas, `+`/`−` ou `Ctrl` + roda ampliam/reduzem,
 `0` reenquadra tudo e `D` liga/desliga as cotas; no SVG, `SvgConfig` aceita
 `show_dimensions=False` para exportação limpa.
 
+O menu **Arquivo** exporta **SVG técnico** ou **SVG limpo** (só quadro, rodas e
+perfis, sem cotas/solo/bike fit/linha auxiliar), **PDF 1:1** (página do tamanho
+físico em mm, vetorial) e **DXF 1:1** (R12 em milímetros reais, com camadas
+FRAME, FRAME_OUTLINE, WHEELS, DETAILS, BIKE_FIT, DIMENSIONS, AUX_LINE, GROUND
+e GHOST). Em **Exibir → Comparar com projeto...** um segundo quadro é
+sobreposto tracejado, alinhado pelo BB, com tabela de diferenças das cotas.
+
 O desenho 2D também tem **perfis de tubo** com espessura (contorno + miolo,
 em duas linhas), **detalhes de fábrica** parametrizados (canote/selim, mesa e
 guidão, pedivela/coroa/pedal, coroa do garfo e dropouts) e **camadas
@@ -174,6 +181,12 @@ bicicad/
 │   ├── checks.py                   # folgas de pneu, toe overlap, orçamentos
 │   ├── standards.py                # padrões de montagem (BB, eixos, freio, caixa)
 │   ├── project.py                  # salvar/abrir projeto .bicicad.json
+│   ├── dimensions.py               # cotas gráficas (lineares + ângulos + solo)
+│   ├── details.py                  # detalhes de fábrica (selim, guidão, pedivela)
+│   ├── layers.py                   # camadas, perfis e destaque de parâmetro
+│   ├── comparison.py               # diferenças entre dois quadros
+│   ├── dxf_export.py               # DXF 1:1 (R12, mm)
+│   ├── pdf_export.py               # PDF 1:1 vetorial
 │   ├── gui_app.py                  # launcher da GUI (+ --smoke-test)
 │   ├── gui/
 │   │   ├── main_window.py          # janela principal, arquivo e exportação

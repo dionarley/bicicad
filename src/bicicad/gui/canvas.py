@@ -87,6 +87,9 @@ class FrameCanvas(QGraphicsView):
         self._detail_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self._detail_brush = QColor(DETAIL_FILL)
 
+        self._ghost_pen = QPen(QColor("#9aa3af"), 2.4, Qt.PenStyle.DashLine)
+        self._ghost_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+
         self._highlight_pen = QPen(QColor(HIGHLIGHT_COLOR), 2.4)
         self._highlight_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self._highlight_brush = QColor(HIGHLIGHT_COLOR)
@@ -96,6 +99,7 @@ class FrameCanvas(QGraphicsView):
         self._geom: FrameGeometry | None = None
         self._fit: FitResult | None = None
         self._layers = Layers()
+        self._ghost: FrameGeometry | None = None
         self._highlight: str | None = None
         self._user_zoomed = False
 
@@ -132,6 +136,15 @@ class FrameCanvas(QGraphicsView):
     @property
     def show_dimensions(self) -> bool:
         return self._layers.dimensions
+
+    @property
+    def ghost_geometry(self) -> FrameGeometry | None:
+        return self._ghost
+
+    def set_ghost_geometry(self, geom: FrameGeometry | None) -> None:
+        """Sobrepõe um quadro fantasma tracejado (modo comparação)."""
+        self._ghost = geom
+        self._redraw()
 
     def set_highlight(self, attr: str | None) -> None:
         """Acende tubo/cota correspondente ao parâmetro focado no painel."""
@@ -233,6 +246,14 @@ class FrameCanvas(QGraphicsView):
                     Point(axle_bottom.x, -axle_bottom.y),
                 ]
             )
+
+        # Quadro fantasma (comparação), tracejado e alinhado pelo BB.
+        if self._ghost is not None:
+            for p1, p2 in segments(self._ghost).values():
+                ghost_line = QGraphicsLineItem(p1.x, -p1.y, p2.x, -p2.y)
+                ghost_line.setPen(self._ghost_pen)
+                self._add(ghost_line, "ghost")
+                pts.extend([Point(p1.x, -p1.y), Point(p2.x, -p2.y)])
 
         # Tubos com perfil: linha externa (contorno) + miolo claro.
         if layers.frame:
