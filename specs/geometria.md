@@ -1,5 +1,8 @@
 # Especificação: Geometria do Quadro (MVP)
 
+> Pilar 1 da base de specs. Índice em [`README.md`](README.md); dados de
+> categorias e rodas em [`01-categorias-e-rodas.md`](01-categorias-e-rodas.md).
+
 ## Referência
 
 Todas as medidas em **milímetros**.  

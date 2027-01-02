@@ -27,7 +27,9 @@ efetivo do garfo para manter os eixos nivelados.
 O painel **Cotas do quadro** mostra as medidas de catálogo calculadas
 (stack, reach, ETT, ângulo do selim virtual, tubo superior real, wheelbase,
 front center, rear center, altura e queda do BB, trail, garfo A-C efetivo e
-standover). O painel **Verificações de montagem** aponta folgas de pneu
+standover). A **base de especificações** que consolida geometria, categorias,
+padrões, materiais, cinemática de suspensão, validação e arquitetura a partir
+dos arquivos fornecidos está em [`specs/README.md`](specs/README.md). O painel **Verificações de montagem** aponta folgas de pneu
 contra os tubos centralizados e a coroa do garfo, toe overlap, orçamento do
 tubo de direção do garfo (caixa + espaçadores + avanço + tampa) e comprimento
 necessário do canote (exposição + inserção mínima). O painel **Padrões de

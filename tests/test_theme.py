@@ -50,6 +50,12 @@ def test_fontes_proprias_e_sem_referencia_a_marca_de_terceiros() -> None:
     assert "Caladea" in theme.FONT_DISPLAY
     assert "DejaVu Sans Mono" in theme.FONT_MONO
     root = _ROOT
-    for rel in ("README.md", "specs/geometria.md", "src/bicicad/gui/theme.py", "src/bicicad/gui/main_window.py"):
-        text = (root / rel).read_text(encoding="utf-8").lower()
-        assert "kavenz" not in text, rel
+    paths = [
+        root / "README.md",
+        root / "src/bicicad/gui/theme.py",
+        root / "src/bicicad/gui/main_window.py",
+        *sorted((root / "specs").glob("*.md")),
+    ]
+    for path in paths:
+        text = path.read_text(encoding="utf-8").lower()
+        assert "kavenz" not in text, str(path.relative_to(root))
