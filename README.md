@@ -53,6 +53,11 @@ FRAME, FRAME_OUTLINE, WHEELS, DETAILS, BIKE_FIT, DIMENSIONS, AUX_LINE, GROUND
 e GHOST). Em **Exibir → Comparar com projeto...** um segundo quadro é
 sobreposto tracejado, alinhado pelo BB, com tabela de diferenças das cotas.
 
+A aba **3D** mostra o modelo paramétrico em perspectiva gerado dos mesmos
+pontos do 2D: tubos com seção circular, rodas com pneu/aro/cubo, garfo,
+canote/selim, mesa/guidão, coroa e pedivela. Arraste para orbitar, use a roda
+do mouse (ou `+`/`−`) para zoom e duplo clique/`R`/`0` para enquadrar.
+
 O desenho 2D também tem **perfis de tubo** com espessura (contorno + miolo,
 em duas linhas), **detalhes de fábrica** parametrizados (canote/selim, mesa e
 guidão, pedivela/coroa/pedal, coroa do garfo e dropouts) e **camadas
@@ -181,6 +186,7 @@ bicicad/
 │   ├── checks.py                   # folgas de pneu, toe overlap, orçamentos
 │   ├── standards.py                # padrões de montagem (BB, eixos, freio, caixa)
 │   ├── project.py                  # salvar/abrir projeto .bicicad.json
+│   ├── model3d.py                  # malha 3D paramétrica (tubos, rodas, componentes)
 │   ├── dimensions.py               # cotas gráficas (lineares + ângulos + solo)
 │   ├── details.py                  # detalhes de fábrica (selim, guidão, pedivela)
 │   ├── layers.py                   # camadas, perfis e destaque de parâmetro
@@ -195,6 +201,7 @@ bicicad/
 │   │   ├── standards_panel.py      # padrões de montagem
 │   │   ├── metrics_panel.py        # cotas calculadas
 │   │   ├── checks_panel.py         # verificações de montagem
+│   │   ├── view3d.py               # visualizador 3D em perspectiva (QPainter)
 │   │   ├── theme.py                # identidade visual, tokens e QSS
 │   │   └── canvas.py               # canvas QGraphicsView do quadro
 │   └── kinematics/

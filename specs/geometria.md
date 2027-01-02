@@ -326,6 +326,29 @@ limpo (sem textos, cotas e linha do solo).
   `compare_with_project` desenham o quadro comparado tracejado
   (`data-layer="ghost"` / camada `ghost` no canvas) e preenchem a tabela.
 
+## Modelo e visualizador 3D — Fase 1
+
+`bicicad.model3d.build_model(geom, fit=None)` gera uma malha de faces
+poligonais em milímetros no referencial X para frente, Y lateral (esquerda
+positivo) e Z para cima, a partir dos mesmos nós de `calculate_geometry`:
+
+- tubos do quadro e garfo como cilindros (raio = `TUBE_WIDTHS_MM/2`);
+- rodas como toros (pneu e aro) no plano XZ, mais cubo cilíndrico;
+- canote cilíndrico, selim em caixas, mesa/guidão (usa selim/guidão do bike
+  fit quando presente) e coroa/pedivela simplificados.
+
+`Model3D` expõe `vertices`, `faces` (`Face3D(indices, color, part)`),
+`bounds()`, `face_count` e `parts()`. Partes: `frame`, `fork`, `wheel`,
+`seatpost`, `saddle`, `handlebar`, `drivetrain`.
+
+`bicicad.gui.view3d.View3D` desenha a malha com `QPainter` em projeção
+perspectiva (FOV 35°, câmera em órbita, backface culling, sombreamento
+lambertiano e ordenação por profundidade), sem depender de Qt3D/QtQuick3D.
+Interação: arrastar = orbitar (yaw/pitch), roda do mouse ou `+`/`−` = zoom,
+duplo clique/`R`/`0` = enquadrar. A janela principal exibe o 3D na aba **3D**
+ao lado do **2D técnico**, reconstruindo a malha a cada mudança de parâmetro
+ou de bike fit.
+
 ## Saída SVG
 
 - Camada: quadro (tubos, inclui lâmina do garfo e offset)

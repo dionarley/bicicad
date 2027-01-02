@@ -197,6 +197,22 @@ def _run_smoke_checks(window) -> None:
         assert any(it.data(0) == "ghost" for it in window._canvas.scene().items())
         window.clear_comparison()
         assert window._ghost_geom is None
+
+        # Visualizador 3D (Fase 1): alterna aba, renderiza e orbita.
+        assert window._view_tabs.count() == 2
+        window._view_tabs.setCurrentWidget(window._view3d)
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.instance().processEvents()
+        model = window._view3d.model
+        assert model is not None and model.face_count > 500
+        pix = window._view3d.grab()
+        assert not pix.isNull() and pix.width() > 0
+        yaw0 = window._view3d.yaw_deg
+        window._view3d.orbit(40.0, 10.0)
+        assert window._view3d.yaw_deg != yaw0
+        window._view3d.reset_view()
+        window._view_tabs.setCurrentWidget(window._canvas)
     print("GUI_VALIDATION_OK")
 
 

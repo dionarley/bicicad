@@ -549,3 +549,54 @@ def test_janela_exporta_pdf_dxf_limpo_e_compara_quadro(app, tmp_path) -> None:
     assert len(window._comparison_rows) == 14
     window.clear_comparison()
     assert window._status_label.text() == "Comparação removida"
+
+
+def test_visualizador_3d_renderiza_orbita_zoom_e_reage_a_parametros(app) -> None:
+    from PySide6.QtGui import QColor
+    from bicicad.gui.main_window import MainWindow
+    from bicicad.gui.theme import PANEL
+
+    window = MainWindow()
+    view = window._view3d
+    assert window._view_tabs.count() == 2
+    assert window._view_tabs.tabText(0) == "2D técnico"
+    assert window._view_tabs.tabText(1) == "3D"
+    assert view.model is not None
+    assert view.model.face_count > 500
+
+    window._view_tabs.setCurrentWidget(view)
+    view.resize(700, 460)
+    app.processEvents()
+    image = view.grab().toImage()
+    assert not image.isNull()
+    bg = QColor(PANEL)
+    non_bg = 0
+    for y in range(0, image.height(), 6):
+        for x in range(0, image.width(), 6):
+            if image.pixelColor(x, y) != bg:
+                non_bg += 1
+    # O modelo 3D deve ocupar uma área significativa do widget.
+    assert non_bg > 200
+
+    # Órbita e zoom alteram a câmera; enquadrar restaura o padrão.
+    yaw0, pitch0 = view.yaw_deg, view.pitch_deg
+    view.orbit(50.0, 8.0)
+    assert view.yaw_deg != yaw0
+    assert view.pitch_deg != pitch0
+    view.orbit(0.0, 500.0)
+    assert view.pitch_deg <= 82.0
+    d0 = view.distance
+    view.zoom(1.2)
+    assert view.distance < d0
+    view.reset_view()
+    assert view.yaw_deg == yaw0
+    assert view.pitch_deg == pitch0
+    assert view.distance == pytest.approx(d0)
+
+    # Parâmetro de geometria reconstrói a malha 3D.
+    bounds0 = view.model.bounds()
+    window._params_panel.spins["reach_mm"].setValue(400.0)
+    app.processEvents()
+    assert view.model is not None
+    assert view.model.bounds() != bounds0
+    window._view_tabs.setCurrentWidget(window._canvas)

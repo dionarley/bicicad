@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QTabWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -46,6 +47,7 @@ from .metrics_panel import MetricsPanel
 from .parameters import ParametersPanel
 from .standards_panel import StandardsPanel
 from .theme import APP_STYLESHEET
+from .view3d import View3D
 
 
 class MainWindow(QMainWindow):
@@ -109,9 +111,9 @@ class MainWindow(QMainWindow):
         right_layout.setSpacing(10)
 
         drawing_header = QHBoxLayout()
-        drawing_title = QLabel("DESENHO TÉCNICO — VISTA LATERAL")
-        drawing_title.setProperty("role", "muted")
-        drawing_header.addWidget(drawing_title)
+        self._drawing_title = QLabel("DESENHO TÉCNICO — VISTA LATERAL")
+        self._drawing_title.setProperty("role", "muted")
+        drawing_header.addWidget(self._drawing_title)
         drawing_header.addStretch()
         self._drawing_info = QLabel("")
         self._drawing_info.setProperty("role", "muted")
@@ -120,7 +122,13 @@ class MainWindow(QMainWindow):
 
         self._canvas = FrameCanvas()
         self._canvas.setMinimumHeight(360)
-        right_layout.addWidget(self._canvas, stretch=3)
+        self._view3d = View3D()
+        self._view3d.setMinimumHeight(360)
+        self._view_tabs = QTabWidget()
+        self._view_tabs.addTab(self._canvas, "2D técnico")
+        self._view_tabs.addTab(self._view3d, "3D")
+        self._view_tabs.currentChanged.connect(self._on_view_tab_changed)
+        right_layout.addWidget(self._view_tabs, stretch=3)
 
         data_splitter = QSplitter(Qt.Orientation.Horizontal)
         data_splitter.setChildrenCollapsible(False)
@@ -291,6 +299,12 @@ class MainWindow(QMainWindow):
         help_menu.addAction(about_action)
 
     # ------------------------------------------------------------- state
+    def _on_view_tab_changed(self, index: int) -> None:
+        if index == 1:
+            self._drawing_title.setText("MODELO 3D — PERSPECTIVA PARAMÉTRICA")
+        else:
+            self._drawing_title.setText("DESENHO TÉCNICO — VISTA LATERAL")
+
     def _on_parameter_focused(self, attr: str) -> None:
         self._canvas.set_highlight(attr)
 
@@ -308,6 +322,8 @@ class MainWindow(QMainWindow):
     def _apply_initial_state(self) -> None:
         self._canvas.set_geometry(self._geom)
         self._canvas.set_fit(self._fit)
+        self._view3d.set_geometry(self._geom)
+        self._view3d.set_fit(self._fit)
         self._metrics_panel.set_metrics(geometry_metrics(self._geom))
         self._checks_panel.set_checks(check_build(self._geom, self._fit))
         self._update_drawing_info()
@@ -323,6 +339,7 @@ class MainWindow(QMainWindow):
         self._params = params
         self._geom = calculate_geometry(params)
         self._canvas.set_geometry(self._geom)
+        self._view3d.set_geometry(self._geom)
         self._metrics_panel.set_metrics(geometry_metrics(self._geom))
         self._update_drawing_info()
         self._bikefit_panel.set_frame_params(params)
@@ -333,6 +350,7 @@ class MainWindow(QMainWindow):
     def _on_fit_changed(self, fit: FitResult) -> None:
         self._fit = fit
         self._canvas.set_fit(fit)
+        self._view3d.set_fit(fit)
         self._update_checks()
 
     def _on_standards_changed(self, standards: FrameStandards) -> None:
