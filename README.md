@@ -54,9 +54,12 @@ e GHOST). Em **Exibir → Comparar com projeto...** um segundo quadro é
 sobreposto tracejado, alinhado pelo BB, com tabela de diferenças das cotas.
 
 A aba **3D** mostra o modelo paramétrico em perspectiva gerado dos mesmos
-pontos do 2D: tubos com seção circular, rodas com pneu/aro/cubo, garfo,
-canote/selim, mesa/guidão, coroa e pedivela. Arraste para orbitar, use a roda
-do mouse (ou `+`/`−`) para zoom e duplo clique/`R`/`0` para enquadrar.
+pontos do 2D: quadro com caixa de direção e movimento central, garfo com coroa
+e duas lâminas laterais, traseira com dois pares de escoras, dropouts com
+rasgo aberto para o eixo, rodas com pneu/aro/cubo/raios, selim e guidão com
+forma, canote, mesa, coroa, pedivela e pedais. O botão **Ciclista** liga e
+desliga o manequim 3D gerado do bike fit. Arraste para orbitar, use a roda do
+mouse (ou `+`/`−`) para zoom e duplo clique/`R`/`0` para enquadrar.
 
 O desenho 2D também tem **perfis de tubo** com espessura (contorno + miolo,
 em duas linhas), **detalhes de fábrica** parametrizados (canote/selim, mesa e
@@ -99,9 +102,19 @@ Adriano Leonardi / escola “Onde Pedalar”), também sugere:
 - inclinação recomendada do selim (−2° a −1°) e alinhamento do eixo do pedal à
   bola do pé (aviso se avançado).
 
-O manequim 2D simplificado aparece em verde no canvas e no SVG, junto com os
-marcadores azuis de selim e guidão. As sugestões são heurísticas de orientação
-e podem ser sobrescritas manualmente.
+O combo **Preset de ciclista** preenche altura, entreperna, largura dos ombros
+e comprimento do pé (estrada 178/84, estrada 166/77, MTB 180/85, urbano
+170/79 e passeio 160/74) sem alterar pedivela, mesa, espaçadores ou método;
+qualquer edição manual volta para "Personalizado".
+
+O manequim 2D é uma **silhueta 1:1** preenchida (tronco/pelve, pescoço,
+cabeça, braços, mãos, coxas, pernas e pés) gerada por `bicicad.rider` a partir
+do `FitResult`: quadril, joelho, tornozelo, ombro e guidão são exatamente os
+pontos do fit; cotovelo, cabeça e pé são derivados das medidas do ciclista.
+Ela aparece atrás do quadro no canvas, no SVG/PDF (preenchida, antes dos tubos)
+e como polilinhas fechadas no DXF, junto com os marcadores azuis de selim e
+guidão. As sugestões são heurísticas de orientação e podem ser sobrescritas
+manualmente.
 
 A interface tem identidade visual própria: tema claro de papel técnico
 (fundo creme, cartões marfim, texto ardósia e acento verde-petróleo), títulos
@@ -182,11 +195,12 @@ bicicad/
 │   ├── geometry.py                 # cálculo de nós e tubos do quadro
 │   ├── svg_export.py               # geração de arquivos SVG
 │   ├── main.py                     # ponto de entrada CLI (exemplo)
-│   ├── bikefit.py                  # bike fit clássico + manequim 2D
+│   ├── bikefit.py                  # bike fit clássico + presets de ciclista
+│   ├── rider.py                    # silhueta 1:1 do ciclista a partir do fit
 │   ├── checks.py                   # folgas de pneu, toe overlap, orçamentos
 │   ├── standards.py                # padrões de montagem (BB, eixos, freio, caixa)
 │   ├── project.py                  # salvar/abrir projeto .bicicad.json
-│   ├── model3d.py                  # malha 3D paramétrica (tubos, rodas, componentes)
+│   ├── model3d.py                  # malha 3D paramétrica (quadro, garfo, rodas, ciclista)
 │   ├── dimensions.py               # cotas gráficas (lineares + ângulos + solo)
 │   ├── details.py                  # detalhes de fábrica (selim, guidão, pedivela)
 │   ├── layers.py                   # camadas, perfis e destaque de parâmetro

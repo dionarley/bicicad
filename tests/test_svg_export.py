@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+from bicicad.bikefit import FIT_MARKER_COLOR, FitInput, compute_bike_fit
 from bicicad.geometry import FrameParams, calculate_geometry
 from bicicad.svg_export import SvgConfig, export_frame_svg
 
@@ -126,7 +127,7 @@ def test_export_inclui_marcadores_de_bikefit(tmp_path) -> None:
 
 
 def test_export_inclui_manequim_do_bikefit(tmp_path) -> None:
-    from bicicad.bikefit import FIT_BODY_COLOR, FitInput, compute_bike_fit
+    from bicicad.rider import RIDER_FILL_COLOR, RIDER_OUTLINE_COLOR
 
     params = FrameParams()
     geom = calculate_geometry(params)
@@ -137,8 +138,30 @@ def test_export_inclui_manequim_do_bikefit(tmp_path) -> None:
     root = ET.parse(str(out)).getroot()
     ns = "{http://www.w3.org/2000/svg}"
     body = [
-        line
-        for line in root.findall(f"{ns}line")
-        if line.get("stroke") == FIT_BODY_COLOR
+        poly
+        for poly in root.findall(f"{ns}polygon")
+        if poly.get("data-layer") == "bikefit"
     ]
-    assert len(body) == 4
+    fills = [p for p in body if p.get("fill") == RIDER_FILL_COLOR]
+    outlines = [p for p in body if p.get("stroke") == RIDER_OUTLINE_COLOR]
+    assert len(fills) >= 10
+    assert len(outlines) >= 10
+    # A silhueta é desenhada antes dos tubos do quadro (fica atrás).
+    elements = list(root)
+    last_rider = max(
+        i
+        for i, el in enumerate(elements)
+        if el.tag.endswith("polygon") and el.get("data-layer") == "bikefit"
+    )
+    first_frame = min(
+        i for i, el in enumerate(elements) if el.get("data-layer") == "frame"
+    )
+    assert last_rider < first_frame
+    # Marcadores continuam presentes.
+    markers = [
+        el
+        for tag in ("ellipse", "circle")
+        for el in root.findall(f"{ns}{tag}")
+        if el.get("stroke") == FIT_MARKER_COLOR
+    ]
+    assert len(markers) == 2

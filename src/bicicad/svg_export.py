@@ -23,6 +23,11 @@ from .geometry import (
     segments,
 )
 from .layers import DETAIL_COLOR, DETAIL_FILL, TUBE_WIDTHS_MM, Layers
+from .rider import (
+    RIDER_FILL_COLOR,
+    RIDER_OUTLINE_COLOR,
+    build_rider_silhouette,
+)
 
 
 @dataclass
@@ -75,6 +80,7 @@ def render_frame_svg(
     show_dims = annotations and layers.dimensions
     show_ground = annotations and layers.ground
     show_bikefit = layers.bikefit and fit is not None
+    silhouette = build_rider_silhouette(fit) if show_bikefit else None
 
     segs = segments(geom)
     params = geom.params
@@ -97,12 +103,11 @@ def render_frame_svg(
             [
                 Point(fit.saddle_x_mm, fit.saddle_y_mm),
                 Point(fit.bar_x_mm, fit.bar_y_mm),
-                Point(fit.hip_x_mm, fit.hip_y_mm),
-                Point(fit.knee_x_mm, fit.knee_y_mm),
-                Point(fit.ankle_x_mm, fit.ankle_y_mm),
-                Point(fit.shoulder_x_mm, fit.shoulder_y_mm),
             ]
         )
+    if silhouette is not None:
+        for part in silhouette.parts:
+            all_points.extend(part.points)
     if details is not None:
         for ln in details.lines:
             all_points.extend([ln.a, ln.b])
@@ -196,13 +201,33 @@ def render_frame_svg(
             f'data-layer="aux_line" />'
         )
 
+    # Silhueta 1:1 do ciclista, atrás do quadro: contorno grosso + preenchimento.
+    if silhouette is not None:
+        page_polys: list[str] = []
+        for part in silhouette.parts:
+            page_polys.append(
+                " ".join(f"{t(pt)[0]:.2f},{t(pt)[1]:.2f}" for pt in part.points)
+            )
+        outline_w = max(2.0, 12.0 * scale)
+        for pts_str in page_polys:
+            lines.append(
+                f'  <polygon points="{pts_str}" fill="none" '
+                f'stroke="{RIDER_OUTLINE_COLOR}" stroke-width="{outline_w:.2f}" '
+                f'stroke-linejoin="round" data-layer="bikefit" />'
+            )
+        for pts_str in page_polys:
+            lines.append(
+                f'  <polygon points="{pts_str}" fill="{RIDER_FILL_COLOR}" '
+                f'stroke="none" data-layer="bikefit" />'
+            )
+
     # Tubos do quadro com perfil (contorno + miolo) em duas linhas
     if layers.frame:
         for name, (p1, p2) in segs.items():
             x1, y1 = t(p1)
             x2, y2 = t(p2)
             width_mm = TUBE_WIDTHS_MM.get(name, 14.0)
-            outer = max(cfg.stroke_width, width_mm * scale)
+            outer = max(cfg.stroke_width * 2.6, width_mm * scale)
             inner = max(0.6, (width_mm - 3.0) * scale)
             lines.append(
                 f'  <line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}" '
@@ -256,32 +281,6 @@ def render_frame_svg(
                 f'stroke="{DETAIL_COLOR}" stroke-width="1.2" '
                 f'data-layer="details" />'
             )
-
-    # Manequim simplificado do ciclista
-    if show_bikefit and fit is not None:
-        paths = (
-            (
-                (fit.hip_x_mm, fit.hip_y_mm),
-                (fit.knee_x_mm, fit.knee_y_mm),
-                (fit.ankle_x_mm, fit.ankle_y_mm),
-            ),
-            (
-                (fit.hip_x_mm, fit.hip_y_mm),
-                (fit.shoulder_x_mm, fit.shoulder_y_mm),
-                (fit.bar_x_mm, fit.bar_y_mm),
-            ),
-        )
-        for body_path in paths:
-            for (x1m, y1m), (x2m, y2m) in zip(body_path, body_path[1:]):
-                x1, y1 = t(Point(x1m, y1m))
-                x2, y2 = t(Point(x2m, y2m))
-                lines.append(
-                    f'  <line x1="{x1:.2f}" y1="{y1:.2f}" '
-                    f'x2="{x2:.2f}" y2="{y2:.2f}" '
-                    f'stroke="{FIT_BODY_COLOR}" '
-                    f'stroke-width="{cfg.stroke_width * 0.8:.2f}" '
-                    f'stroke-linecap="round" data-layer="bikefit" />'
-                )
 
     # Marcadores de bike fit: referência do selim e centro do guidão
     if show_bikefit and fit is not None:

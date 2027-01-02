@@ -124,14 +124,34 @@ def _run_smoke_checks(window) -> None:
         fit_panel.style_combo.findData("balanced")
     )
     assert res_power.hip_y_mm == res2.hip_y_mm
-    from .bikefit import FIT_BODY_COLOR
-    body_lines = [
+    from PySide6.QtWidgets import QGraphicsPolygonItem
+    from .bikefit import RIDER_PRESETS
+    from .rider import RIDER_FILL_COLOR
+    body_polys = [
         item
         for item in canvas.scene().items()
-        if isinstance(item, QGraphicsLineItem)
-        and item.pen().color() == QColor(FIT_BODY_COLOR)
+        if isinstance(item, QGraphicsPolygonItem)
+        and item.data(0) == "bikefit"
+        and item.brush().color() == QColor(RIDER_FILL_COLOR)
     ]
-    assert len(body_lines) == 4
+    assert len(body_polys) >= 10
+    assert all(item.zValue() < 0 for item in body_polys)
+
+    # Presets de ciclista: preenchem medidas e voltam a "Personalizado".
+    combo = fit_panel.preset_combo
+    assert combo.count() == len(RIDER_PRESETS) + 1
+    assert combo.currentText() == "Personalizado"
+    target = RIDER_PRESETS[0]
+    fit_panel.apply_preset(target.key)
+    assert combo.currentData() == target.key
+    assert abs(fit_panel.get_fit_input().inseam_mm - target.inseam_mm) < 1e-6
+    fit_panel.apply_preset(RIDER_PRESETS[1].key)
+    assert abs(window._fit.saddle_height_mm - 0.883 * RIDER_PRESETS[1].inseam_mm) < 1e-6
+    fit_panel.spins["inseam_mm"].setValue(860.0)
+    assert combo.currentIndex() == 0
+    fit_panel.spins["inseam_mm"].setValue(840.0)
+    fit_panel.spins["rider_height_mm"].setValue(1780.0)
+    assert combo.currentText() == "Personalizado"
 
     # Stack/reach editáveis + cotas e verificações de montagem.
     assert "reach_mm" in panel.spins and "stack_mm" in panel.spins
@@ -205,12 +225,19 @@ def _run_smoke_checks(window) -> None:
 
         QApplication.instance().processEvents()
         model = window._view3d.model
-        assert model is not None and model.face_count > 500
+        assert model is not None and model.face_count > 1000
+        assert {"fork", "dropout", "spoke", "rider"} >= {"fork", "dropout", "spoke"}
+        assert "rider" not in model.parts()
         pix = window._view3d.grab()
         assert not pix.isNull() and pix.width() > 0
         yaw0 = window._view3d.yaw_deg
         window._view3d.orbit(40.0, 10.0)
         assert window._view3d.yaw_deg != yaw0
+        window._view3d.rider_button.click()
+        assert "rider" in window._view3d.model.parts()
+        assert window._view3d.yaw_deg != yaw0
+        window._view3d.rider_button.click()
+        assert "rider" not in window._view3d.model.parts()
         window._view3d.reset_view()
         window._view_tabs.setCurrentWidget(window._canvas)
     print("GUI_VALIDATION_OK")

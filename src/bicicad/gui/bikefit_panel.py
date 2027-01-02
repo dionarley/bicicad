@@ -16,8 +16,10 @@ from PySide6.QtWidgets import (
 
 from ..bikefit import (
     FIT_FIELDS,
+    RIDER_PRESETS,
     FitInput,
     FitResult,
+    RiderPreset,
     compute_bike_fit,
 )
 from ..geometry import FrameParams
@@ -37,6 +39,19 @@ class BikeFitPanel(QGroupBox):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         form.setVerticalSpacing(6)
+
+        self._preset_combo = QComboBox()
+        self._preset_combo.setMaximumWidth(300)
+        self._preset_combo.setToolTip(
+            "Preenche altura, entreperna, ombros e pé do ciclista; o restante "
+            "do fit e os componentes da bicicleta não mudam."
+        )
+        self._preset_combo.addItem("Personalizado", None)
+        for preset in RIDER_PRESETS:
+            self._preset_combo.addItem(preset.label, preset.key)
+        self._preset_combo.currentIndexChanged.connect(self._on_preset_selected)
+        form.addRow("Preset de ciclista", self._preset_combo)
+
         for field in FIT_FIELDS:
             spin = QDoubleSpinBox()
             spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
@@ -49,7 +64,7 @@ class BikeFitPanel(QGroupBox):
             spin.setMaximumWidth(130)
             spin.setSuffix(" °" if field.attr.endswith("_deg") else " mm")
             spin.setToolTip(field.help)
-            spin.valueChanged.connect(self._recompute)
+            spin.valueChanged.connect(self._on_spin_changed)
             self._spins[field.attr] = spin
             form.addRow(field.label, spin)
 
@@ -90,6 +105,10 @@ class BikeFitPanel(QGroupBox):
     @property
     def spins(self) -> dict[str, QDoubleSpinBox]:
         return self._spins
+
+    @property
+    def preset_combo(self) -> QComboBox:
+        return self._preset_combo
 
     @property
     def method_combo(self) -> QComboBox:
@@ -133,6 +152,68 @@ class BikeFitPanel(QGroupBox):
             )
         finally:
             self._updating = False
+        self._sync_preset_combo()
+        self._recompute()
+
+    def apply_preset(self, key: str) -> None:
+        """Aplica um preset de ciclista (medidas do ciclista apenas)."""
+        preset = next((p for p in RIDER_PRESETS if p.key == key), None)
+        if preset is None:
+            raise ValueError(f"preset de ciclista desconhecido: {key!r}")
+        self._updating = True
+        try:
+            for attr in (
+                "rider_height_mm",
+                "inseam_mm",
+                "shoulder_width_mm",
+                "foot_length_mm",
+            ):
+                self._spins[attr].setValue(getattr(preset, attr))
+            index = self._preset_combo.findData(key)
+            if index >= 0:
+                self._preset_combo.setCurrentIndex(index)
+        finally:
+            self._updating = False
+        self._recompute()
+
+    def _matching_preset(self) -> RiderPreset | None:
+        current = self.get_fit_input()
+        for preset in RIDER_PRESETS:
+            if all(
+                abs(getattr(current, attr) - getattr(preset, attr)) < 1e-6
+                for attr in (
+                    "rider_height_mm",
+                    "inseam_mm",
+                    "shoulder_width_mm",
+                    "foot_length_mm",
+                )
+            ):
+                return preset
+        return None
+
+    def _sync_preset_combo(self) -> None:
+        preset = self._matching_preset()
+        index = self._preset_combo.findData(preset.key) if preset else 0
+        if index < 0:
+            index = 0
+        if self._preset_combo.currentIndex() != index:
+            self._updating = True
+            try:
+                self._preset_combo.setCurrentIndex(index)
+            finally:
+                self._updating = False
+
+    def _on_preset_selected(self, _index: int) -> None:
+        if self._updating:
+            return
+        key = self._preset_combo.currentData()
+        if key:
+            self.apply_preset(key)
+
+    def _on_spin_changed(self, *_args) -> None:
+        if self._updating:
+            return
+        self._sync_preset_combo()
         self._recompute()
 
     def current_result(self) -> FitResult | None:

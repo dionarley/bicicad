@@ -7,7 +7,7 @@ import re
 
 from bicicad.bikefit import FitInput, compute_bike_fit
 from bicicad.comparison import compare_frames
-from bicicad.dxf_export import export_frame_dxf, render_frame_dxf
+from bicicad.dxf_export import export_frame_dxf, render_frame_dxf  # noqa: F401
 from bicicad.geometry import FrameParams, calculate_geometry
 from bicicad.layers import Layers
 from bicicad.pdf_export import export_frame_pdf, render_frame_pdf
@@ -122,6 +122,25 @@ def test_exportacao_limpa_remove_cotas_e_linha_do_solo(tmp_path) -> None:
     assert 'data-layer="ground"' not in content
     assert 'data-layer="aux_line"' not in content
     assert 'data-layer="frame"' in content
+
+
+def test_dxf_exporta_silhueta_do_ciclista_em_polilinhas_fechadas() -> None:
+    geom = calculate_geometry(FrameParams())
+    fit = compute_bike_fit(FrameParams(), FitInput())
+    text = render_frame_dxf(geom, fit=fit)
+    assert text.count("POLYLINE\n8\nBIKE_FIT") >= 10
+    assert text.count("SEQEND\n8\nBIKE_FIT") >= 10
+    # Polilinha fechada (flag 70 = 1).
+    assert "POLYLINE\n8\nBIKE_FIT\n66\n1\n70\n1" in text
+
+
+def test_pdf_da_silhueta_emite_poligonos_preenchidos() -> None:
+    geom = calculate_geometry(FrameParams())
+    fit = compute_bike_fit(FrameParams(), FitInput())
+    data = render_frame_pdf(geom, fit=fit)
+    stream = data.split(b"stream\n", 1)[1].split(b"endstream", 1)[0]
+    # Preenchimento da cor da silhueta (#cfe3df).
+    assert b"0.812 0.890 0.875 rg" in stream
 
 
 def test_comparacao_calcula_diferencas_entre_quadros() -> None:

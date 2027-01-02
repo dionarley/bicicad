@@ -40,7 +40,7 @@ As estimativas de joelho, tronco e braço usam um manequim 2D simplificado
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from .geometry import FrameParams, ParamField, calculate_geometry
@@ -96,6 +96,40 @@ class RidingStyle(str, Enum):
     BALANCED = "balanced"
     POWER = "power"
     CADENCE = "cadence"
+
+
+@dataclass(frozen=True)
+class RiderPreset:
+    """Preset de medidas do ciclista (não altera componentes da bicicleta)."""
+
+    key: str
+    label: str
+    rider_height_mm: float
+    inseam_mm: float
+    shoulder_width_mm: float
+    foot_length_mm: float
+
+
+# Pontos de partida antropométricos usuais; o usuário pode editar tudo.
+# São apenas valores iniciais dentro das faixas de FIT_FIELDS, não laudos.
+RIDER_PRESETS: tuple[RiderPreset, ...] = (
+    RiderPreset("estrada_178", "Estrada · 178 cm / entreperna 84 cm", 1780.0, 840.0, 420.0, 260.0),
+    RiderPreset("estrada_166", "Estrada · 166 cm / entreperna 77 cm", 1660.0, 770.0, 390.0, 245.0),
+    RiderPreset("mtb_180", "MTB · 180 cm / entreperna 85 cm", 1800.0, 850.0, 440.0, 265.0),
+    RiderPreset("urbano_170", "Urbano · 170 cm / entreperna 79 cm", 1700.0, 790.0, 410.0, 255.0),
+    RiderPreset("passeio_160", "Passeio · 160 cm / entreperna 74 cm", 1600.0, 740.0, 380.0, 240.0),
+)
+
+
+def apply_rider_preset(fit: FitInput, preset: RiderPreset) -> FitInput:
+    """Aplica as medidas do ciclista do preset, preservando os componentes."""
+    return replace(
+        fit,
+        rider_height_mm=preset.rider_height_mm,
+        inseam_mm=preset.inseam_mm,
+        shoulder_width_mm=preset.shoulder_width_mm,
+        foot_length_mm=preset.foot_length_mm,
+    )
 
 
 @dataclass(frozen=True)

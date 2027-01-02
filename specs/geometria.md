@@ -197,11 +197,18 @@ Referência: https://adrianoleonardi.com.br/artigos/bike-fit-como-ajustar-bike/
 - **Limitações**: as tabelas e o manequim são heurísticas clássicas de
   orientação, não regras clínicas; o usuário pode sobrescrever os valores.
 
-No canvas e no SVG:
+Presets de ciclista (`RIDER_PRESETS`) preenchem apenas altura, entreperna,
+largura dos ombros e comprimento do pé; pedivela, mesa, espaçadores e método
+permanecem editáveis. São pontos de partida antropométricos usuais dentro das
+faixas de `FIT_FIELDS`, não laudos.
+
+No canvas, no SVG/PDF, no DXF e no 3D (botão **Ciclista**):
 - marcadores de bike fit (referência do selim e centro do guidão) em azul
   (`FIT_MARKER_COLOR = "#1f6feb"`);
-- manequim simplificado (quadril–joelho–tornozelo e quadril–ombro–guidão) em
-  verde (`FIT_BODY_COLOR = "#2e7d32"`).
+- silhueta 1:1 do ciclista em `bicicad.rider` (contorno `#0a4c46`, preenchimento
+  `#cfe3df`): tronco/pelve, pescoço, cabeça, braços, mãos, coxas, pernas e pés
+  como polígonos fechados; quadril, joelho, tornozelo, ombro e guidão são os
+  pontos do `FitResult` e cotovelo/cabeça/pé derivam das medidas do ciclista.
 
 ## Cotas calculadas (`geometry_metrics`)
 
@@ -326,28 +333,41 @@ limpo (sem textos, cotas e linha do solo).
   `compare_with_project` desenham o quadro comparado tracejado
   (`data-layer="ghost"` / camada `ghost` no canvas) e preenchem a tabela.
 
-## Modelo e visualizador 3D — Fase 1
+## Modelo e visualizador 3D
 
-`bicicad.model3d.build_model(geom, fit=None)` gera uma malha de faces
-poligonais em milímetros no referencial X para frente, Y lateral (esquerda
-positivo) e Z para cima, a partir dos mesmos nós de `calculate_geometry`:
+`bicicad.model3d.build_model(geom, fit=None, show_rider=False)` gera uma malha
+de faces poligonais em milímetros no referencial X para frente, Y lateral
+(esquerda positivo) e Z para cima, a partir dos mesmos nós de
+`calculate_geometry`:
 
-- tubos do quadro e garfo como cilindros (raio = `TUBE_WIDTHS_MM/2`);
-- rodas como toros (pneu e aro) no plano XZ, mais cubo cilíndrico;
-- canote cilíndrico, selim em caixas, mesa/guidão (usa selim/guidão do bike
-  fit quando presente) e coroa/pedivela simplificados.
+- quadro com tubos loftados, caixa de direção (reforços laterais), movimento
+  central (shell BSA ~68 mm) e dois pares laterais de escoras (chainstays e
+  seatstays);
+- garfo com coroa, tubo de direção e duas lâminas laterais afastadas até os
+  dropouts dianteiros;
+- dropouts como placas laterais com rasgo em U aberto para o eixo (sem face
+  no vão), dianteiros e traseiros, na lateral das escoras/lâminas;
+- rodas com pneu toroidal, aro, cubo, flanges, eixo passante e 20 raios por
+  roda alternando os flanges;
+- selim loftado (bico estreito/traseira larga), trilhos, canote, espaçadores,
+  mesa, guidão com backsweep/elevação, manoplas e alavancas;
+- coroa vazada (aro 84–100 mm), aranha, cassete, pedivelas e pedais;
+- manequim 3D opcional (`part="rider"`) com tronco, pelve, cabeça, pescoço,
+  braços, mãos, pernas e pés em par lateral, gerado dos mesmos pontos do fit.
 
 `Model3D` expõe `vertices`, `faces` (`Face3D(indices, color, part)`),
-`bounds()`, `face_count` e `parts()`. Partes: `frame`, `fork`, `wheel`,
-`seatpost`, `saddle`, `handlebar`, `drivetrain`.
+`bounds()`, `face_count` e `parts()`. Partes: `frame`, `fork`, `dropout`,
+`wheel`, `spoke`, `seatpost`, `saddle`, `handlebar`, `drivetrain` e `rider`
+(quando ligado). `build_rider_model(fit)` gera só o ciclista.
 
 `bicicad.gui.view3d.View3D` desenha a malha com `QPainter` em projeção
 perspectiva (FOV 35°, câmera em órbita, backface culling, sombreamento
 lambertiano e ordenação por profundidade), sem depender de Qt3D/QtQuick3D.
 Interação: arrastar = orbitar (yaw/pitch), roda do mouse ou `+`/`−` = zoom,
-duplo clique/`R`/`0` = enquadrar. A janela principal exibe o 3D na aba **3D**
-ao lado do **2D técnico**, reconstruindo a malha a cada mudança de parâmetro
-ou de bike fit.
+duplo clique/`R`/`0` = enquadrar; o botão **Ciclista** (checkable) liga/desliga
+o manequim 3D preservando órbita e reenquadrando a malha. A janela principal
+exibe o 3D na aba **3D** ao lado do **2D técnico**, reconstruindo a malha a
+cada mudança de parâmetro ou de bike fit.
 
 ## Saída SVG
 

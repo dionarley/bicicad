@@ -301,9 +301,11 @@ def test_bikefit_painel_mostra_sugestoes_classicas_e_estilo(app) -> None:
     assert panel.get_fit_input().rider_height_mm == pytest.approx(2000.0)
     assert panel.current_result().torso_type == "longo"
 
-    # Manequim do ciclista desenhado no canvas com cor própria.
+    # Manequim do ciclista: silhueta preenchida, atrás do quadro.
     from PySide6.QtGui import QColor
-    from PySide6.QtWidgets import QGraphicsLineItem
+    from PySide6.QtWidgets import QGraphicsLineItem, QGraphicsPolygonItem
+
+    from bicicad.rider import RIDER_FILL_COLOR
 
     canvas = FrameCanvas()
     canvas.resize(900, 700)
@@ -318,7 +320,16 @@ def test_bikefit_painel_mostra_sugestoes_classicas_e_estilo(app) -> None:
         if isinstance(item, QGraphicsLineItem)
         and item.pen().color() == QColor(FIT_BODY_COLOR)
     ]
-    assert len(body_lines) == 4
+    assert body_lines == []
+    body_polys = [
+        item
+        for item in canvas.scene().items()
+        if isinstance(item, QGraphicsPolygonItem)
+        and item.data(0) == "bikefit"
+        and item.brush().color() == QColor(RIDER_FILL_COLOR)
+    ]
+    assert len(body_polys) >= 10
+    assert all(item.zValue() < 0 for item in body_polys)
     rect = canvas.sceneRect()
     for x_mm, y_mm in (
         (fit.hip_x_mm, fit.hip_y_mm),
@@ -327,6 +338,55 @@ def test_bikefit_painel_mostra_sugestoes_classicas_e_estilo(app) -> None:
         (fit.shoulder_x_mm, fit.shoulder_y_mm),
     ):
         assert rect.contains(x_mm, -y_mm)
+
+
+def test_bikefit_presets_preenchem_medidas_e_voltam_a_personalizado(app) -> None:
+    from bicicad.bikefit import RIDER_PRESETS
+    from bicicad.gui.bikefit_panel import BikeFitPanel
+
+    panel = BikeFitPanel()
+    combo = panel.preset_combo
+    assert combo.currentIndex() == 0
+    assert combo.currentText() == "Personalizado"
+    assert [combo.itemData(i) for i in range(1, combo.count())] == [
+        p.key for p in RIDER_PRESETS
+    ]
+
+    emitted = []
+    panel.fit_changed.connect(emitted.append)
+    target = RIDER_PRESETS[2]
+    panel.apply_preset(target.key)
+    fit = panel.get_fit_input()
+    assert fit.rider_height_mm == pytest.approx(target.rider_height_mm)
+    assert fit.inseam_mm == pytest.approx(target.inseam_mm)
+    assert fit.shoulder_width_mm == pytest.approx(target.shoulder_width_mm)
+    assert fit.foot_length_mm == pytest.approx(target.foot_length_mm)
+    assert combo.currentData() == target.key
+    assert emitted and emitted[-1].saddle_y_mm > 0.0
+
+    # Componentes do fit não são sobrescritos pelo preset.
+    panel.spins["crank_length_mm"].setValue(175.0)
+    panel.apply_preset(RIDER_PRESETS[1].key)
+    assert panel.get_fit_input().crank_length_mm == pytest.approx(175.0)
+    assert panel.get_fit_input().rider_height_mm == pytest.approx(
+        RIDER_PRESETS[1].rider_height_mm
+    )
+
+    # Edição manual de qualquer medida volta para "Personalizado".
+    panel.spins["inseam_mm"].setValue(800.0)
+    assert combo.currentIndex() == 0
+    assert combo.currentText() == "Personalizado"
+
+    # Carregar um fit que coincide com um preset reseleciona o preset.
+    from dataclasses import replace
+
+    panel.set_fit_input(replace(panel.get_fit_input(), **{
+        "rider_height_mm": target.rider_height_mm,
+        "inseam_mm": target.inseam_mm,
+        "shoulder_width_mm": target.shoulder_width_mm,
+        "foot_length_mm": target.foot_length_mm,
+    }))
+    assert combo.currentData() == target.key
 
 
 def test_paineis_de_cotas_verificacoes_e_padroes(app) -> None:
@@ -600,3 +660,31 @@ def test_visualizador_3d_renderiza_orbita_zoom_e_reage_a_parametros(app) -> None
     assert view.model is not None
     assert view.model.bounds() != bounds0
     window._view_tabs.setCurrentWidget(window._canvas)
+
+
+def test_visualizador_3d_tem_botao_ciclista_que_reconstroi_a_malha(app) -> None:
+    from bicicad.gui.main_window import MainWindow
+
+    window = MainWindow()
+    view = window._view3d
+    assert view.show_rider is False
+    assert view.rider_button.isCheckable()
+    assert "Ciclista" in view.rider_button.text()
+    assert not view.rider_button.isChecked()
+    base_top = view.model.bounds()[1][2]
+    assert "rider" not in view.model.parts()
+    yaw, pitch = view.yaw_deg, view.pitch_deg
+
+    view.rider_button.click()
+    assert view.show_rider is True
+    assert "rider" in view.model.parts()
+    assert view.model.bounds()[1][2] > base_top + 100.0
+    # Alternar o ciclista preserva o ângulo de órbita escolhido.
+    assert view.yaw_deg == yaw
+    assert view.pitch_deg == pitch
+
+    view.rider_button.click()
+    assert view.show_rider is False
+    assert "rider" not in view.model.parts()
+    assert view.yaw_deg == yaw
+    assert view.pitch_deg == pitch

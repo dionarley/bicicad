@@ -14,6 +14,7 @@ from .details import build_details
 from .dimensions import arc_points, build_dimensions
 from .geometry import FrameGeometry, Point, axle_steering_line, segments
 from .layers import TUBE_WIDTHS_MM, Layers
+from .rider import build_rider_silhouette
 
 _LAYER_TABLE = {
     "frame": ("FRAME", 7),
@@ -57,6 +58,25 @@ class _Dxf:
         self.add(20, f"{center.y:.4f}")
         self.add(30, "0.0")
         self.add(40, f"{radius:.4f}")
+
+    def polyline(self, layer: str, points: tuple[Point, ...], closed: bool = True) -> None:
+        """Polilinha 2D R12 (POLYLINE + VERTEX + SEQEND)."""
+        if len(points) < 2:
+            return
+        name = _LAYER_TABLE[layer][0]
+        self.used_layers.add(name)
+        self.add(0, "POLYLINE")
+        self.add(8, name)
+        self.add(66, 1)
+        self.add(70, 1 if closed else 0)
+        for pt in points:
+            self.add(0, "VERTEX")
+            self.add(8, name)
+            self.add(10, f"{pt.x:.4f}")
+            self.add(20, f"{pt.y:.4f}")
+            self.add(30, "0.0")
+        self.add(0, "SEQEND")
+        self.add(8, name)
 
     def text(self, layer: str, pos: Point, height: float, text: str) -> None:
         name = _LAYER_TABLE[layer][0]
@@ -133,15 +153,9 @@ def render_frame_dxf(
                 d.line("details", a, b)
 
     if layers.bikefit and fit is not None:
-        paths = (
-            ((fit.hip_x_mm, fit.hip_y_mm), (fit.knee_x_mm, fit.knee_y_mm),
-             (fit.ankle_x_mm, fit.ankle_y_mm)),
-            ((fit.hip_x_mm, fit.hip_y_mm), (fit.shoulder_x_mm, fit.shoulder_y_mm),
-             (fit.bar_x_mm, fit.bar_y_mm)),
-        )
-        for path in paths:
-            for (x1, y1), (x2, y2) in zip(path, path[1:]):
-                d.line("bikefit", Point(x1, y1), Point(x2, y2))
+        silhouette = build_rider_silhouette(fit)
+        for part in silhouette.parts:
+            d.polyline("bikefit", part.points, closed=True)
         for x, y in ((fit.saddle_x_mm, fit.saddle_y_mm),
                      (fit.bar_x_mm, fit.bar_y_mm)):
             d.circle("bikefit", Point(x, y), 12.0)

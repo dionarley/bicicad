@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QGraphicsView,
 )
 
-from ..bikefit import FIT_BODY_COLOR, FIT_MARKER_COLOR, FitResult
+from ..bikefit import FIT_MARKER_COLOR, FitResult
 from ..details import build_details
 from ..dimensions import (
     DIM_COLOR,
@@ -40,6 +40,11 @@ from ..layers import (
     PARAM_HIGHLIGHTS,
     TUBE_WIDTHS_MM,
     Layers,
+)
+from ..rider import (
+    RIDER_FILL_COLOR,
+    RIDER_OUTLINE_COLOR,
+    build_rider_silhouette,
 )
 
 
@@ -71,9 +76,10 @@ class FrameCanvas(QGraphicsView):
         self._fit_pen = QPen(QColor(FIT_MARKER_COLOR), 2)
         self._fit_brush = QColor(FIT_MARKER_COLOR)
 
-        self._body_pen = QPen(QColor(FIT_BODY_COLOR), 1.6)
-        self._body_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        self._body_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        self._rider_outline_pen = QPen(QColor(RIDER_OUTLINE_COLOR), 12.0)
+        self._rider_outline_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        self._rider_outline_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        self._rider_fill_brush = QColor(RIDER_FILL_COLOR)
 
         self._dim_pen = QPen(QColor(DIM_COLOR), 1.1)
         self._dim_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -365,27 +371,30 @@ class FrameCanvas(QGraphicsView):
                 self._add(item, "details")
                 pts.extend(Point(pt.x, -pt.y) for pt in poly.points)
 
-        # Manequim simplificado do ciclista
+        # Silhueta 1:1 do ciclista (atrás do quadro): primeiro o contorno
+        # grosso de todas as partes, depois o preenchimento sólido por cima.
         if layers.bikefit and self._fit is not None:
-            fit = self._fit
-            chain = [
-                (fit.hip_x_mm, fit.hip_y_mm),
-                (fit.knee_x_mm, fit.knee_y_mm),
-                (fit.ankle_x_mm, fit.ankle_y_mm),
+            silhouette = build_rider_silhouette(self._fit)
+            polygons = [
+                QPolygonF([QPointF(pt.x, -pt.y) for pt in part.points])
+                for part in silhouette.parts
             ]
-            upper = [
-                (fit.hip_x_mm, fit.hip_y_mm),
-                (fit.shoulder_x_mm, fit.shoulder_y_mm),
-                (fit.bar_x_mm, fit.bar_y_mm),
-            ]
-            for path in (chain, upper):
-                for (x1, y1), (x2, y2) in zip(path, path[1:]):
-                    seg = QGraphicsLineItem(x1, -y1, x2, -y2)
-                    seg.setPen(self._body_pen)
-                    self._add(seg, "bikefit")
-                for x_mm, y_mm in path:
-                    pts.append(Point(x_mm, -y_mm))
+            for qp in polygons:
+                outline = QGraphicsPolygonItem(qp)
+                outline.setPen(self._rider_outline_pen)
+                outline.setBrush(Qt.BrushStyle.NoBrush)
+                outline.setZValue(-1)
+                self._add(outline, "bikefit")
+            for qp in polygons:
+                fill = QGraphicsPolygonItem(qp)
+                fill.setPen(Qt.PenStyle.NoPen)
+                fill.setBrush(self._rider_fill_brush)
+                fill.setZValue(-1)
+                self._add(fill, "bikefit")
+            for part in silhouette.parts:
+                pts.extend(Point(pt.x, -pt.y) for pt in part.points)
 
+            fit = self._fit
             for x_mm, y_mm in (
                 (fit.saddle_x_mm, fit.saddle_y_mm),
                 (fit.bar_x_mm, fit.bar_y_mm),

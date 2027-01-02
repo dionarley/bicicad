@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
-from PySide6.QtCore import QPointF
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QPushButton, QWidget
 
 from ..bikefit import FitResult
 from ..geometry import FrameGeometry
@@ -78,6 +77,7 @@ class View3D(QWidget):
 
         self._geom: FrameGeometry | None = None
         self._fit: FitResult | None = None
+        self._show_rider = False
         self._model: Model3D | None = None
         self._faces: list[_CachedFace] = []
         self._target = (0.0, 0.0, 0.0)
@@ -90,6 +90,17 @@ class View3D(QWidget):
         self._light = _normalize(_LIGHT_DIR)
         self._hud_font = QFont("Carlito")
         self._hud_font.setPixelSize(11)
+
+        self._rider_button = QPushButton("Ciclista", self)
+        self._rider_button.setObjectName("view3dRiderButton")
+        self._rider_button.setCheckable(True)
+        self._rider_button.setChecked(self._show_rider)
+        self._rider_button.setToolTip(
+            "Mostrar ou ocultar o manequim 1:1 gerado do bike fit"
+        )
+        self._rider_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._rider_button.clicked.connect(self._on_rider_clicked)
+        self._rider_button.setGeometry(12, 12, 92, 28)
 
     # ------------------------------------------------------------ estado
     @property
@@ -108,6 +119,34 @@ class View3D(QWidget):
     def distance(self) -> float:
         return self._distance
 
+    @property
+    def show_rider(self) -> bool:
+        return self._show_rider
+
+    @property
+    def rider_button(self) -> QPushButton:
+        return self._rider_button
+
+    def set_show_rider(self, show: bool) -> None:
+        """Liga/desliga o ciclista 3D preservando órbita e enquadramento."""
+        show = bool(show)
+        if self._rider_button.isChecked() != show:
+            self._rider_button.setChecked(show)
+        if show == self._show_rider:
+            return
+        self._show_rider = show
+        if self._geom is not None:
+            self._rebuild(reset=False)
+            self._distance = self._fit_distance()
+        self.update()
+
+    def _on_rider_clicked(self, checked: bool) -> None:
+        self.set_show_rider(checked)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._rider_button.move(12, 12)
+
     def set_geometry(self, geom: FrameGeometry) -> None:
         self._geom = geom
         self._rebuild(reset=True)
@@ -124,7 +163,9 @@ class View3D(QWidget):
     def _rebuild(self, reset: bool) -> None:
         if self._geom is None:
             return
-        self._model = build_model(self._geom, self._fit)
+        self._model = build_model(
+            self._geom, self._fit, show_rider=self._show_rider
+        )
         cached: list[_CachedFace] = []
         for face in self._model.faces:
             cached.append(_CachedFace(face, self._model.vertices))
